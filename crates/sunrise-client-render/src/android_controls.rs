@@ -183,6 +183,7 @@ enum Role {
     },
     Ignore,
     Shield,
+    Voice,
     Button(Button),
 }
 
@@ -192,6 +193,8 @@ pub struct TouchControls {
     pub force_crosshair: bool,
     pub projectile_crosshair: bool,
     pub shield_available: bool,
+    /// The server has voice chat: its button shows.
+    pub voice_available: bool,
     /// Physical keypad profiles keep utility controls without a movement overlay.
     pub auxiliary_only: bool,
     /// Inventory utility buttons emit real modifier/mouse events, never movement.
@@ -249,6 +252,7 @@ impl Default for TouchControls {
             force_crosshair: false,
             projectile_crosshair: false,
             shield_available: false,
+            voice_available: false,
             auxiliary_only: false,
             inventory_mode: false,
             inventory_shift: false,
@@ -377,6 +381,7 @@ impl TouchControls {
                 | Control::Pause
                 | Control::Settings
                 | Control::Perspective
+                | Control::Voice
         )
     }
     pub fn auxiliary_at(&self, point: [f32; 2]) -> bool {
@@ -495,6 +500,9 @@ impl TouchControls {
     }
     pub fn visible(&self, c: Control) -> bool {
         if c == Control::Shield && !self.shield_available && self.editor.is_none() {
+            return false;
+        }
+        if c == Control::Voice && !self.voice_available && self.editor.is_none() {
             return false;
         }
         if c == Control::Shield
@@ -630,6 +638,17 @@ impl TouchControls {
                 ) {
                     continue;
                 }
+            }
+            if control == Control::Voice {
+                let [nx, ny, nw, nh] = p.rect(self.aspect());
+                voice_button(
+                    b,
+                    a,
+                    [nx * w, ny * h, nw * w, nh * h],
+                    self.voice_held(),
+                    opacity,
+                );
+                continue;
             }
             if (self.settings.control_style == ControlStyle::GoyControl || p.use_goy_style)
                 && control != Control::Move
@@ -896,6 +915,12 @@ impl TouchControls {
                 .values()
                 .any(|(role, _)| matches!(role, Role::Shield))
     }
+    /// Whether a finger is on voice chat's button.
+    pub fn voice_held(&self) -> bool {
+        self.fingers
+            .values()
+            .any(|(role, _)| matches!(role, Role::Voice))
+    }
     pub fn pointer(&self) -> Option<[f32; 2]> {
         if self.crosshair() {
             return None;
@@ -998,6 +1023,10 @@ impl TouchControls {
                     self.clicked = true;
                     self.pending.triggers[0] = 1.0;
                     Role::Shield
+                }
+                Some(Control::Voice) => {
+                    self.clicked = true;
+                    Role::Voice
                 }
                 Some(Control::Offhand) => {
                     self.clicked = true;
@@ -1559,6 +1588,36 @@ fn circle_points() -> &'static [[f32; 2]; 65] {
     })
 }
 // One non-overlapping quad per segment, rather than many blended pixel squares.
+/// Voice chat's button: the top row's square frame with a microphone in it, green while the
+/// player holds it. Drawn from rectangles: no resource pack has a microphone.
+fn voice_button(b: &mut HudBatch, a: &HudAtlas, [x, y, w, h]: [f32; 4], held: bool, opacity: f32) {
+    /// Left, top, width and height in a grid of 16.
+    const MICROPHONE: [[f32; 4]; 6] = [
+        [6.0, 3.0, 4.0, 6.0],
+        [4.0, 7.0, 1.0, 3.0],
+        [11.0, 7.0, 1.0, 3.0],
+        [5.0, 10.0, 6.0, 1.0],
+        [7.5, 11.0, 1.0, 1.0],
+        [5.5, 12.0, 5.0, 1.0],
+    ];
+    let alpha = (opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
+    menu_frame(b, a, [x, y, w, h], rgba(255, 255, 255, alpha));
+    let color = if held {
+        rgba(85, 255, 85, alpha)
+    } else {
+        rgba(255, 255, 255, alpha)
+    };
+    for [left, top, wide, tall] in MICROPHONE {
+        b.fill(
+            a,
+            x + w * left / 16.0,
+            y + h * top / 16.0,
+            w * wide / 16.0,
+            h * tall / 16.0,
+            color,
+        );
+    }
+}
 fn ring(b: &mut HudBatch, a: &HudAtlas, center: [f32; 2], radius: f32, color: u32) {
     let Some(white) = a.sprites.get("sunrise/white") else {
         return;
@@ -1639,6 +1698,10 @@ pub fn draw_single_mcpe_control(
         return;
     }
     let bounds = [cx, cy, size, size];
+    if control == Control::Voice {
+        voice_button(b, a, bounds, pressed, (color >> 24) as f32 / 255.0);
+        return;
+    }
     let themed = match control {
         Control::Chat => Some("chat"),
         Control::Pause => Some("pause"),
@@ -1672,6 +1735,7 @@ pub fn draw_single_mcpe_control(
         Control::Offhand => "ui/offhand_icon",
         Control::Shield => "ui/shield_icon",
         Control::Move => "ui/joystick_frame",
+        Control::Voice => return,
     };
     match control {
         Control::Chat if a.sprites.contains_key("gui/bedrock/gui") => {
@@ -2295,6 +2359,47 @@ mod tests {
         t.update(2, [0.5, 0.4], false, true);
         assert!(!t.shield_held());
         assert_eq!(t.poll_state().triggers[0], 0.0);
+    }
+
+    #[test]
+    fn the_voice_button_is_held_where_the_server_has_voice() {
+        for style in [ControlStyle::Mcpe, ControlStyle::GoyControl] {
+            let mut t = TouchControls::default();
+            t.settings = Settings::default_for_style(style);
+            assert!(!t.visible(Control::Voice), "no voice chat: no button");
+            t.voice_available = true;
+            assert!(t.visible_for_state(Control::Voice, false));
+            assert!(!t.visible_for_state(Control::Voice, true), "not in menus");
+            let p = t.placement(Control::Voice).center;
+            t.update(3, p, true, false);
+            assert!(t.voice_held());
+            t.update(3, [p[0] + 0.1, p[1]], false, false);
+            assert!(t.voice_held(), "a finger that slides off still talks");
+            t.update(3, p, false, true);
+            assert!(!t.voice_held());
+            t.update(4, p, true, false);
+            t.clear();
+            assert!(!t.voice_held());
+        }
+    }
+
+    #[test]
+    fn a_layout_saved_before_the_voice_button_gets_it() {
+        let mut old = serde_json::to_value(Settings::default()).unwrap();
+        for row in old["layouts"].as_array_mut().unwrap() {
+            row.as_array_mut().unwrap().truncate(14);
+        }
+        let visibility = old["button_visibility"].as_array_mut().unwrap();
+        visibility.truncate(14);
+        old["layouts"][0][0]["center"] = serde_json::json!([0.2, 0.7]);
+        let restored: Settings = serde_json::from_value(old).unwrap();
+        assert_eq!(restored.layouts[0][0].center, [0.2, 0.7]);
+        assert!(restored.visible(Control::Voice));
+        let factory = Settings::default().layouts[0][Control::Voice as usize];
+        assert_eq!(
+            restored.layouts[0][Control::Voice as usize].center,
+            factory.center
+        );
     }
 
     #[test]

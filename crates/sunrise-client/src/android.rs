@@ -1271,6 +1271,21 @@ pub fn capture_pointer(capture: bool) {
     });
 }
 
+/// Whether the player lets the game use the microphone, for voice chat; with `ask`, Android asks
+/// them when they have not said (StarlingActivity.microphoneAllowed).
+pub fn microphone_allowed(ask: bool) -> bool {
+    with_activity(|env, activity| {
+        env.call_method(
+            activity,
+            "microphoneAllowed",
+            "(Z)Z",
+            &[jni::objects::JValue::Bool(u8::from(ask))],
+        )?
+        .z()
+    })
+    .unwrap_or(false)
+}
+
 /// A controller's maker, its USB vendor id (StarlingActivity.padVendor), for its button pictures.
 pub fn pad_vendor(device: i32) -> Option<u16> {
     with_activity(|env, activity| {

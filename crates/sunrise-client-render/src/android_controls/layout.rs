@@ -52,9 +52,11 @@ pub enum Control {
     Perspective,
     Offhand,
     Shield,
+    /// Voice chat's hold to talk (crates/starling-voice).
+    Voice,
 }
 impl Control {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Move,
         Self::Sprint,
         Self::Jump,
@@ -69,6 +71,7 @@ impl Control {
         Self::Perspective,
         Self::Offhand,
         Self::Shield,
+        Self::Voice,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -86,6 +89,7 @@ impl Control {
             Self::Perspective => "Camera perspective (F5)",
             Self::Offhand => "Swap hands",
             Self::Shield => "Raise shield",
+            Self::Voice => "Talk (voice chat)",
         }
     }
 }
@@ -571,7 +575,7 @@ pub struct Settings {
     #[serde(default)]
     pub fit_cutout: bool,
     #[serde(deserialize_with = "deserialize_visibility")]
-    pub button_visibility: [u8; 14],
+    pub button_visibility: [u8; 15],
     pub horizontal_margin: f32,
     pub vertical_margin: f32,
     #[serde(default = "default_profile_name")]
@@ -597,7 +601,7 @@ pub struct Settings {
     #[serde(default)]
     pub snap_to_grid: bool,
     #[serde(deserialize_with = "deserialize_layouts")]
-    pub layouts: [[Placement; 14]; 3],
+    pub layouts: [[Placement; 15]; 3],
 }
 fn default_profile_name() -> String {
     "default".into()
@@ -626,11 +630,11 @@ fn default_res_scale() -> u32 {
 // Append new buttons without resetting a player's existing ten-button layout.
 fn deserialize_layouts<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
-) -> Result<[[Placement; 14]; 3], D::Error> {
+) -> Result<[[Placement; 15]; 3], D::Error> {
     let rows = Vec::<Vec<Placement>>::deserialize(deserializer)?;
-    if rows.len() != 3 || rows.iter().any(|r| !matches!(r.len(), 10 | 12 | 14)) {
+    if rows.len() != 3 || rows.iter().any(|r| !matches!(r.len(), 10 | 12 | 14 | 15)) {
         return Err(serde::de::Error::custom(
-            "expected three touch layouts of 10, 12 or 14 controls",
+            "expected three touch layouts of 10, 12, 14 or 15 controls",
         ));
     }
     let mut layouts = Settings::default().layouts;
@@ -639,14 +643,14 @@ fn deserialize_layouts<'de, D: serde::Deserializer<'de>>(
     }
     Ok(layouts)
 }
-fn deserialize_visibility<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u8; 14], D::Error> {
+fn deserialize_visibility<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u8; 15], D::Error> {
     let old = Vec::<u8>::deserialize(d)?;
-    if !matches!(old.len(), 12 | 14) {
+    if !matches!(old.len(), 12 | 14 | 15) {
         return Err(serde::de::Error::custom(
-            "expected 12 or 14 visibility values",
+            "expected 12, 14 or 15 visibility values",
         ));
     }
-    let mut values = [0; 14];
+    let mut values = [0; 15];
     values[..old.len()].copy_from_slice(&old);
     Ok(values)
 }
@@ -667,6 +671,8 @@ impl Default for Settings {
             Placement::new(0.58, 0.055, 0.075),
             Placement::new(0.80, 0.96, 0.075),
             Placement::new(0.92, 0.36, 0.12),
+            // Above the joystick, clear of GoyControl's own buttons too.
+            Placement::new(0.07, 0.215, 0.12),
         ];
         let mut layouts = [base; 3];
         layouts[2][Control::Sneak as usize] = Placement::new(0.13, 0.76, 0.10);
@@ -721,7 +727,7 @@ impl Default for Settings {
             show_control_hub: true,
             avoid_cutout: true,
             fit_cutout: false,
-            button_visibility: [0; 14],
+            button_visibility: [0; 15],
             horizontal_margin: 0.0,
             vertical_margin: 0.0,
             active_profile: default_profile_name(),
@@ -764,7 +770,7 @@ impl Settings {
             ..Self::default()
         };
         for c in Control::ALL {
-            s.button_visibility[c as usize] = if c == Control::Move { 1 } else { 2 };
+            s.button_visibility[c as usize] = Self::goy_visibility(c);
         }
         s.sanitize();
         s
@@ -809,7 +815,7 @@ impl Settings {
         if s.control_style == ControlStyle::GoyControl && s.custom_buttons.is_empty() {
             s.custom_buttons = Self::default_goy_buttons();
             for c in Control::ALL {
-                s.button_visibility[c as usize] = if c == Control::Move { 1 } else { 2 };
+                s.button_visibility[c as usize] = Self::goy_visibility(c);
             }
         }
         // Migrate legacy action:key.sneak / action:key.sprint tokens without overwriting user custom keybinds.
@@ -1865,6 +1871,7 @@ impl Settings {
                             | Control::Sprint
                             | Control::Offhand
                             | Control::Shield
+                            | Control::Voice
                     )
                 };
                 row[c as usize].visible_in_game = true;
@@ -1901,7 +1908,7 @@ impl Settings {
         self.control_style = style;
         match style {
             ControlStyle::Mcpe => {
-                self.button_visibility = [0; 14];
+                self.button_visibility = [0; 15];
                 self.custom_buttons.retain(|b| !b.layouts[0].use_goy_style);
             }
             ControlStyle::GoyControl => {
@@ -1911,7 +1918,7 @@ impl Settings {
                     self.custom_buttons = Self::default_goy_buttons();
                 }
                 for c in Control::ALL {
-                    self.button_visibility[c as usize] = if c == Control::Move { 1 } else { 2 };
+                    self.button_visibility[c as usize] = Self::goy_visibility(c);
                 }
             }
         }
@@ -2028,8 +2035,19 @@ impl Settings {
             self.split_controls = true;
         }
     }
+    /// Which built-in controls GoyControl keeps beside its own buttons: the joystick, and voice
+    /// chat's button where the server has it.
+    fn goy_visibility(c: Control) -> u8 {
+        match c {
+            Control::Move => 1,
+            Control::Voice => 0,
+            _ => 2,
+        }
+    }
     pub fn visible(&self, c: Control) -> bool {
-        if self.control_style == ControlStyle::GoyControl && c != Control::Move {
+        if self.control_style == ControlStyle::GoyControl
+            && !matches!(c, Control::Move | Control::Voice)
+        {
             return false;
         }
         match self.button_visibility[c as usize] {

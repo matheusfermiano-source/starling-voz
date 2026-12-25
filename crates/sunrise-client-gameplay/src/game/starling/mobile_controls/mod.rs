@@ -321,9 +321,11 @@ impl crate::game::ClientGame<'_> {
             .chain(self.offhand.as_ref())
             .any(|s| self.blocks_attacks(s).is_some());
         let breaking = self.touch_mining_progress();
+        let voice_available = self.voice_offered();
         let tc = &mut self.client.mobile.controls;
         tc.auxiliary_only = self.client.settings.keypad.enabled;
         tc.shield_available = shield_available;
+        tc.voice_available = voice_available;
         tc.context_use = tc.settings.contextual_interact && context_use;
         tc.goy_rendered_by_ui = true;
         tc.break_progress = breaking;

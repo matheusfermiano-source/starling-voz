@@ -79,6 +79,8 @@ public class StarlingActivity extends NativeActivity {
     private static final int PICK_SUNRISE = 2;
     /** Android's answer to the permissions the running build's mods need. */
     private static final int MOD_PERMISSIONS = 3;
+    /** The request code of voice chat's microphone (microphoneAllowed). */
+    private static final int VOICE_PERMISSION = 4;
     /** The launcher's file picker (Horizon Android's): its answer goes to nativeDocumentResult. */
     private static final int PICK_DOCUMENT = 4101;
 
@@ -633,6 +635,27 @@ public class StarlingActivity extends NativeActivity {
                     }
                 })
                 .show();
+    }
+
+    /**
+     * Whether voice chat may open the microphone (game/starling/voice.rs). With ask, Android's own
+     * question comes up when it may not: the player pressed the button to talk just now.
+     */
+    public boolean microphoneAllowed(boolean ask) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
+        if (ask) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    requestPermissions(
+                            new String[] {Manifest.permission.RECORD_AUDIO}, VOICE_PERMISSION);
+                }
+            });
+        }
+        return false;
     }
 
     /**

@@ -32,6 +32,43 @@ pub struct VoiceChat {
     seq: u16,
     /// The last frame sent was speech.
     speaking: bool,
+    permission: Permission,
+}
+
+/// Whether the system lets the game listen. A computer always does, or refuses when the microphone
+/// opens; a phone hands out silence, so it is asked first.
+#[derive(Default)]
+struct Permission {
+    granted: bool,
+    /// When the phone was last asked, while the player wants to talk.
+    asked: Option<Instant>,
+}
+
+impl Permission {
+    /// Asked once each time the player starts to want to talk, then looked at every second:
+    /// their answer comes whenever they give it.
+    fn granted(&mut self, wanted: bool, now: Instant, ask: impl FnOnce(bool) -> bool) -> bool {
+        if !wanted {
+            self.asked = None;
+        } else if !self.granted
+            && self
+                .asked
+                .is_none_or(|at| now.saturating_duration_since(at) >= Duration::from_secs(1))
+        {
+            self.granted = ask(self.asked.is_none());
+            self.asked = Some(now);
+        }
+        self.granted
+    }
+}
+
+#[cfg(target_os = "android")]
+fn ask_system(ask: bool) -> bool {
+    sunrise_client::android::microphone_allowed(ask)
+}
+#[cfg(not(target_os = "android"))]
+fn ask_system(_ask: bool) -> bool {
+    true
 }
 
 /// What to tell the player of a microphone that did not open.
@@ -109,7 +146,12 @@ impl ClientGame<'_> {
         if sunrise_hooks::seat() != 0 {
             return;
         }
-        let held = self.client.screen == super::Screen::Playing && self.held_mapping(Action::Voice);
+        #[cfg(target_os = "android")]
+        let button = self.client.mobile.controls.voice_held();
+        #[cfg(not(target_os = "android"))]
+        let button = false;
+        let held = button
+            || (self.client.screen == super::Screen::Playing && self.held_mapping(Action::Voice));
         let now = Instant::now();
         let on = panel::on();
         let playing = self.common.player.is_some();
@@ -129,6 +171,9 @@ impl ClientGame<'_> {
             Some(_) if on && playing && panel::open_mic() => Want::Open,
             _ => Want::Off,
         };
+        let allowed = voice.permission.granted(want != Want::Off, now, ask_system);
+        let denied = want != Want::Off && !allowed;
+        let want = if allowed { want } else { Want::Off };
         if !on {
             voice.speakers.clear();
         }
@@ -150,6 +195,7 @@ impl ClientGame<'_> {
         let mut lines = Vec::new();
         let unanswered = |at: Instant| now.saturating_duration_since(at) > ANSWER;
         match state {
+            _ if denied => lines.push(Line::Trouble(trouble(MicRefusal::OsDenied))),
             MicState::Refused(refusal) if want != Want::Off => {
                 lines.push(Line::Trouble(trouble(refusal)));
             }
@@ -172,5 +218,34 @@ impl ClientGame<'_> {
                 .filter_map(|id| Some(Line::Speaker(self.remote_player_name(id as u32)?.into()))),
         );
         panel::show(lines);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_phone_is_asked_once_for_each_wish_to_talk() {
+        let (mut permission, start) = (Permission::default(), Instant::now());
+        let mut asked = Vec::new();
+        let mut at = |millis, wanted, answer| {
+            permission.granted(wanted, start + Duration::from_millis(millis), |ask| {
+                asked.push((millis, ask));
+                answer
+            })
+        };
+        assert!(!at(0, false, true), "nothing is asked before it is wanted");
+        assert!(!at(10, true, false));
+        assert!(!at(20, true, false));
+        assert!(!at(1_500, true, false), "looked at again");
+        assert!(!at(1_600, false, false));
+        assert!(!at(1_700, true, false), "a new press asks again");
+        assert!(at(2_800, true, true));
+        assert!(at(9_000, true, false), "once given it stays");
+        assert_eq!(
+            asked,
+            [(10, true), (1_500, false), (1_700, true), (2_800, false)]
+        );
     }
 }

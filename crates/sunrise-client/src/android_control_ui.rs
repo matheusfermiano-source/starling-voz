@@ -4779,7 +4779,9 @@ pub fn draw_hud_editor(
     // 3. Draw Built-in Controls (MCPE Style or GoyControl Joystick)
     let mut selected_rect_and_title: Option<([f32; 4], String)> = None;
     for c in Control::ALL {
-        if tc.settings.control_style == ControlStyle::GoyControl && c != Control::Move {
+        if tc.settings.control_style == ControlStyle::GoyControl
+            && !matches!(c, Control::Move | Control::Voice)
+        {
             continue;
         }
         let vis = tc.visible(c);
@@ -8293,7 +8295,9 @@ pub fn touch_hud_editor(
         }
 
         for &c in Control::ALL.iter().rev() {
-            if tc.settings.control_style == ControlStyle::GoyControl && c != Control::Move {
+            if tc.settings.control_style == ControlStyle::GoyControl
+                && !matches!(c, Control::Move | Control::Voice)
+            {
                 continue;
             }
             let vis = tc.visible(c);
