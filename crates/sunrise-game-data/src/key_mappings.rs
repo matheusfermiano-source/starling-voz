@@ -68,4 +68,6 @@ pub const MAPPINGS: &[(&str, &str, &str)] = &[
     ("key.debug.networkCharts", "key.keyboard.3", "debug"),
     ("key.debug.lightmapTexture", "key.keyboard.4", "debug"),
     ("key.debug.improvedTransparency", "key.keyboard.x", "debug"),
+    // Starling: voice chat (crates/starling-voice). None of vanilla's: after them all.
+    ("key.voice", "key.keyboard.v", "multiplayer"),
 ];

@@ -461,6 +461,7 @@ impl crate::game::ClientGame<'_> {
                     remote.far_terrain = None;
                     remote.quiet_commands = false;
                     remote.custom_books = false;
+                    remote.voice = Default::default();
                     remote.cauldron_entries = None;
                     remote.pending_cauldrons.get_mut().clear();
                 }

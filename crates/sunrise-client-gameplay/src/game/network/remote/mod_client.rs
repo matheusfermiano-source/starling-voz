@@ -394,6 +394,9 @@ impl crate::game::ClientGame<'_> {
                     remote.cauldron_entries = Some(entries);
                 }
             }
+            C::CustomPayload(p) if p.channel == starling_voice::CHANNEL => {
+                self.receive_voice(&p.data);
+            }
             C::CustomPayload(p)
                 if p.channel == sunrise_gameplay_common::game::cauldron_prediction::USE_CHANNEL =>
             {

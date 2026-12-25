@@ -5,6 +5,7 @@
 //! - [`relay`]: the server's side. It passes each frame to the players near the one who speaks, on
 //!   the network thread that read it.
 //! - `capture` and `playback` (`client`): the player's microphone and the voices around them.
+//! - `panel` (`client`): the settings and what the HUD shows.
 //!
 //! A server without voice discards the channel, and a client that never says hello is never sent
 //! a voice packet, so either side works with one that has no voice.
@@ -12,6 +13,8 @@
 
 #[cfg(feature = "client")]
 pub mod capture;
+#[cfg(feature = "client")]
+pub mod panel;
 #[cfg(feature = "client")]
 pub mod playback;
 pub mod relay;

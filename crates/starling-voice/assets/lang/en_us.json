@@ -1,0 +1,15 @@
+{
+  "key.voice": "Talk (Voice Chat)",
+  "starling.voice.title": "Voice Chat",
+  "starling.voice.on": "Voice Chat",
+  "starling.voice.on.tooltip": "Talk to the players near you, on servers that have voice chat.",
+  "starling.voice.mic": "Microphone",
+  "starling.voice.mic.hold": "Hold to Talk",
+  "starling.voice.mic.open": "Always Open",
+  "starling.voice.mic.tooltip": "Hold to Talk sends your voice while the key or the button is held. Always Open sends it whenever you speak.",
+  "starling.voice.you": "You",
+  "starling.voice.no_server": "This server has no voice chat",
+  "starling.voice.mic.denied": "The microphone is not allowed: allow it in the system's settings",
+  "starling.voice.mic.none": "No microphone was found",
+  "starling.voice.mic.failed": "The microphone could not be opened"
+}

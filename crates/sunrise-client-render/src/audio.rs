@@ -2270,6 +2270,18 @@ impl Audio {
     ) -> std::result::Result<Arc<dyn mod_api::MicSource>, mod_api::MicRefusal> {
         self.mics.open(spec)
     }
+    /// Starling: opens microphones as [`Self::open_microphone`] does, from another thread: voice
+    /// chat's, so that a device slow to open does not hold up a frame.
+    pub fn microphone_opener(
+        &self,
+    ) -> impl Fn(
+        &mod_api::MicSpec,
+    ) -> std::result::Result<Arc<dyn mod_api::MicSource>, mod_api::MicRefusal>
+    + Send
+    + 'static {
+        let mics = self.mics.clone();
+        move |spec| mics.open(spec)
+    }
     /// Places each entity-placed stream at its entity's position as `resolve` finds it now, or
     /// stops it where it finds none, even while mod audio gain is zero (matching vanilla
     /// `SoundEngine.tickInGameSound`, which ticks and checks `isStopped()` before applying gain).

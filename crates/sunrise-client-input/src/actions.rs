@@ -95,6 +95,8 @@ actions! {
     DebugNetworkCharts, "key.debug.networkCharts", None;
     DebugLightmapTexture, "key.debug.lightmapTexture", None;
     DebugImprovedTransparency, "key.debug.improvedTransparency", None;
+    // Starling: voice chat's hold to talk.
+    Voice, "key.voice", Some(KeyCode::KeyV);
 }
 
 impl Action {

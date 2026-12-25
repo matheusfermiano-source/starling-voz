@@ -28,6 +28,8 @@ sunrise-client-render = { path = "../sunrise-client-render" }
 sunrise-command = { path = "../sunrise-command" }
 sunrise-game-data = { path = "../sunrise-game-data" }
 sunrise-hooks = { path = "../sunrise-hooks" }
+# Starling: voice chat (game/starling/voice.rs).
+starling-voice = { path = "../starling-voice", features = ["client"] }
 sunrise-items = { path = "../sunrise-items" }
 sunrise-java-properties = { path = "../sunrise-java-properties" }
 sunrise-mod-package = { path = "../sunrise-mod-package", default-features = false, features = ["index-read", "runtime-process"] }

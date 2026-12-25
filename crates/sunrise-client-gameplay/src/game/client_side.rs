@@ -1199,6 +1199,9 @@ pub(in crate::game) mod creative_shift;
 #[cfg(feature = "client")]
 #[path = "starling/diagnostics.rs"]
 pub(in crate::game) mod diagnostics;
+#[cfg(feature = "client")]
+#[path = "starling/voice.rs"]
+pub(in crate::game) mod voice;
 // Starling: Android only (its fields of `ClientState` are).
 #[cfg(all(feature = "client", target_os = "android"))]
 #[path = "starling/files_offer.rs"]

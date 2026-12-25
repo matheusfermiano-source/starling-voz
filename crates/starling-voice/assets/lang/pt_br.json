@@ -1,0 +1,15 @@
+{
+  "key.voice": "Falar (chat de voz)",
+  "starling.voice.title": "Chat de voz",
+  "starling.voice.on": "Chat de voz",
+  "starling.voice.on.tooltip": "Fale com os jogadores perto de você, em servidores que têm chat de voz.",
+  "starling.voice.mic": "Microfone",
+  "starling.voice.mic.hold": "Segurar para falar",
+  "starling.voice.mic.open": "Sempre aberto",
+  "starling.voice.mic.tooltip": "Segurar para falar envia sua voz enquanto a tecla ou o botão está pressionado. Sempre aberto envia sempre que você fala.",
+  "starling.voice.you": "Você",
+  "starling.voice.no_server": "Este servidor não tem chat de voz",
+  "starling.voice.mic.denied": "O microfone não está permitido: libere nas configurações do sistema",
+  "starling.voice.mic.none": "Nenhum microfone encontrado",
+  "starling.voice.mic.failed": "Não foi possível abrir o microfone"
+}

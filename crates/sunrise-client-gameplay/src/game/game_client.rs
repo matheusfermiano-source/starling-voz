@@ -4372,6 +4372,7 @@ impl crate::game::ClientGame<'_> {
             .0
             .set_listener(camera.to_array(), forward, up);
         self.follow_audio_stream_entities();
+        self.update_voice();
         pr.lap("pr_listener");
         let block = [
             sunrise_core::mth::floor(camera.x),

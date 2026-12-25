@@ -396,6 +396,8 @@ pub struct Remote {
     pub(in crate::game) inventory_craft_grid: [Option<ItemStack>; 4],
     pub(in crate::game) inventory_craft_result: Option<ItemStack>,
     pub(in crate::game) use_target: Option<[i32; 3]>,
+    /// Starling: this connection's voice chat, which ends with it (game/starling/voice.rs).
+    pub(in crate::game) voice: crate::game::client_side::voice::VoiceChat,
     pub(in crate::game) cauldron_entries:
         Option<sunrise_sim::cauldron::interactions::Dispatcher<()>>,
     /// Receipts are connection-scoped; unlike block prediction sequences, they

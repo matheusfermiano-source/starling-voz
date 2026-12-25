@@ -24,6 +24,9 @@ const LOUDEST_ROOM: f32 = 600.0;
 /// How long the microphone stays open once nothing is wanted: opening one takes a while, and the
 /// next word would lose its start.
 const KEPT_OPEN: Duration = Duration::from_secs(10);
+/// How long the last [`Mic::want`] counts: a game that stopped saying it (put in the background, or
+/// stuck) is not listened for.
+const FRESH: Duration = Duration::from_secs(1);
 /// How long until a microphone that failed is tried again while it is still wanted.
 const RETRY: Duration = Duration::from_secs(5);
 /// The encoded frames that wait for the game's thread: past them it is stuck, and they are dropped.
@@ -157,6 +160,8 @@ struct Shared {
 #[derive(Default)]
 struct Told {
     want: Want,
+    /// When the game last said it.
+    when: Option<Instant>,
     state: MicState,
     /// The [`Mic`] is gone.
     over: bool,
@@ -213,9 +218,10 @@ impl Mic {
         Self { shared, frames }
     }
 
-    /// Says what the player wants said from now on. Cheap: call it every frame.
+    /// Says what the player wants said. It holds for a second: call it every frame.
     pub fn want(&self, want: Want) {
         let mut told = self.shared.told();
+        told.when = Some(Instant::now());
         if told.want != want {
             told.want = want;
             self.shared.changed.notify_all();
@@ -288,9 +294,12 @@ fn listen(
     let mut wanted = Instant::now();
     loop {
         let want = {
-            let told = shared.told();
+            let mut told = shared.told();
             if told.over {
                 return Ok(());
+            }
+            if told.when.is_none_or(|when| when.elapsed() > FRESH) {
+                told.want = Want::Off;
             }
             told.want
         };
@@ -436,6 +445,18 @@ mod tests {
         });
         drop(voice);
         until("the microphone closed", || !mic.is_open());
+    }
+
+    #[test]
+    fn a_game_that_stops_asking_is_not_listened_for() {
+        let mut voice = Mic::new(Box::new(|_| {
+            Ok(Arc::new(Tone { open: true.into() }) as Arc<dyn MicSource>)
+        }));
+        voice.want(Want::Held);
+        until("a frame", || voice.poll().is_some_and(|f| !f.is_empty()));
+        until("the end of speech", || {
+            voice.poll().is_some_and(|f| f.is_empty())
+        });
     }
 
     #[test]

@@ -1056,6 +1056,7 @@ impl crate::game::ClientGame<'_> {
             inventory_craft_grid: Default::default(),
             inventory_craft_result: None,
             use_target: None,
+            voice: Default::default(),
             cauldron_entries: None,
             cauldron_receipt: 0,
             pending_cauldrons: Default::default(),

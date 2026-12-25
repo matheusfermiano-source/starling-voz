@@ -4656,6 +4656,7 @@ version = "0.1.0"
 dependencies = [
  "log",
  "rusty-opus",
+ "sunrise-hooks",
  "sunrise-mod-vocab",
 ]
 
@@ -4862,6 +4863,7 @@ dependencies = [
  "starling-account",
  "starling-catalog",
  "starling-pad-bridge",
+ "starling-voice",
  "sunrise-assets",
  "sunrise-bench",
  "sunrise-client-input",
