@@ -4,11 +4,16 @@
 //! - [`wire`]: the bytes both sides exchange.
 //! - [`relay`]: the server's side. It passes each frame to the players near the one who speaks, on
 //!   the network thread that read it.
+//! - `capture` and `playback` (`client`): the player's microphone and the voices around them.
 //!
 //! A server without voice discards the channel, and a client that never says hello is never sent
 //! a voice packet, so either side works with one that has no voice.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "client")]
+pub mod capture;
+#[cfg(feature = "client")]
+pub mod playback;
 pub mod relay;
 pub mod wire;
 

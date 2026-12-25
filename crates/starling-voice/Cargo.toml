@@ -10,11 +10,11 @@ description = "Proximity voice chat over the game's own connection: the wire for
 [dependencies]
 log = { version = "0.4", optional = true }
 rusty-opus = { version = "1", optional = true }
-sunrise-mod-vocab = { path = "../sunrise-mod-vocab", optional = true }
+mod_api = { package = "sunrise-mod-vocab", path = "../sunrise-mod-vocab", optional = true }
 
 [features]
 # The player's side: the Opus codec, the microphone and the speakers' streams.
-client = ["dep:rusty-opus", "dep:sunrise-mod-vocab", "dep:log"]
+client = ["dep:rusty-opus", "dep:mod_api", "dep:log"]
 
 [lints]
 workspace = true
