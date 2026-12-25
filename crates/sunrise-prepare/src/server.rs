@@ -147,11 +147,14 @@ pub(crate) fn java(root: &Path, lock: &Lock, home: Option<&Path>, log: Log) -> R
     }
     match java::find_runtime(lock.java_major, &[]) {
         Ok(jdk) => Ok(jdk),
-        Err(_) => {
-            let home = install_runtime(root, lock, log)?;
-            java::runtime_in(&home, lock.java_major)
-        }
+        Err(_) => mojang_java(root, lock, log),
     }
+}
+
+/// Mojang's Java runtime, downloaded on first use.
+pub(crate) fn mojang_java(root: &Path, lock: &Lock, log: Log) -> Result<Jdk, String> {
+    let home = install_runtime(root, lock, log)?;
+    java::runtime_in(&home, lock.java_major)
 }
 
 fn text<'a>(value: &'a Value, field: &str) -> Result<&'a str, String> {

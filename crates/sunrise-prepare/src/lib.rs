@@ -690,7 +690,12 @@ fn prepare_impl(
         homes.extend(java::minecraft_runtimes(
             &artifacts::game_files(options.minecraft_dir.as_deref(), &lock.version).runtimes,
         ));
-        let jdk = java::find_runtime(lock.java_major, &homes)?;
+        let jdk = match java::find_runtime(lock.java_major, &homes) {
+            // Starling Voz: a release's exporters need a runtime only, and Mojang has the one its
+            // launcher would give.
+            Err(_) if exporters::available(root) => server::mojang_java(root, &lock, log)?,
+            found => found?,
+        };
         let reused = if options.import {
             artifacts::reuse_verified(root, log)?
         } else {
