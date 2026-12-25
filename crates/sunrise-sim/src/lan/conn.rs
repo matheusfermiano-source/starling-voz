@@ -361,6 +361,9 @@ enum To {
     /// A connection on the network threads, and its keep-alive clock.
     Pool(Arc<io_pool::Outbox>, Arc<KeepAliveWatch>),
 }
+/// Starling: the most bytes waiting for a client that is still sent voices.
+const VOICE_PENDING: usize = 64 << 10;
+
 impl PlayerSender {
     #[cfg(any(test, feature = "test-payload-probe"))]
     pub(crate) fn payload_diagnostic_observer(&self) -> Box<dyn Fn() -> String + Send + Sync> {
@@ -725,6 +728,26 @@ impl PlayerSender {
                 To::Pool(outbox, _) => outbox.try_send(vec![body], None),
             }
         }
+    }
+    /// Starling: queues a voice frame straight for the network thread, from any thread. What the
+    /// tick holds stays held, in its order; and a client that is behind by [`VOICE_PENDING`] misses
+    /// the frame (false), for a voice that comes late is worth nothing.
+    pub(super) fn send_voice(&self, body: Vec<u8>) -> bool {
+        let To::Pool(outbox, _) = &self.to else {
+            return false;
+        };
+        let body = Body::from(body);
+        let cost = io_pool::charge(body.retained());
+        let room = self
+            .pending
+            .try_update(Ordering::AcqRel, Ordering::Relaxed, |n| {
+                n.checked_add(cost).filter(|n| *n <= VOICE_PENDING)
+            })
+            .is_ok();
+        if room {
+            outbox.send(vec![body], None);
+        }
+        room
     }
     /// Packets queued for the network thread or held by the tick, and their bytes.
     pub fn queued(&self) -> (usize, usize) {
@@ -2652,6 +2675,7 @@ fn play(
         address,
         expected,
     };
+    shared.voices.joined(conn, session.payload_sender.clone());
     let mut session = Box::new(session);
     if shared
         .events
@@ -2762,6 +2786,11 @@ impl io_pool::Session for PlayConn {
             {
                 kick(pack_rejected(&self.shared, &self.name, r.id))
             }
+            // Starling: a voice goes on from here, without waiting for the tick.
+            Ok(play::Serverbound::CustomPayload(p)) if p.channel == starling_voice::CHANNEL => {
+                self.shared.voices.received(self.conn, &p.data, now);
+                Verdict::Go
+            }
             // ServerCommonPacketListenerImpl.handleCookieResponse: the server asks for no cookie, so
             // a response is always unexpected, for the singleplayer owner too.
             Ok(play::Serverbound::CookieResponse(_)) => kick((
@@ -2840,6 +2869,7 @@ impl io_pool::Session for PlayConn {
         self.payload_tick(now)
     }
     fn left(&mut self, reason: String) {
+        self.shared.voices.left(self.conn);
         // Publish logout before releasing the profile, even if gameplay filled its queue.
         let _ = self
             .shared

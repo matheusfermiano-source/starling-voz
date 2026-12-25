@@ -53,6 +53,7 @@ pub mod scoreboard;
 mod sound_order;
 pub mod tracking;
 pub mod viewed_levels;
+mod voice;
 pub mod waypoints;
 mod weather;
 
@@ -679,6 +680,8 @@ pub struct Shared {
     turned_away: Mutex<(usize, Option<Instant>)>,
     /// A stop waits for a proxy to move the players out (`arrivals::StopWait`): no login comes in.
     shutting_down: AtomicBool,
+    /// Starling: voice chat.
+    voices: voice::Voices,
     #[cfg(feature = "net-trace")]
     capture: Option<Arc<packet_capture::CaptureRun>>,
 }
@@ -1112,6 +1115,7 @@ impl Lan {
             closing: AtomicUsize::new(0),
             turned_away: Mutex::new((0, None)),
             shutting_down: AtomicBool::new(false),
+            voices: voice::voices(),
             #[cfg(feature = "net-trace")]
             capture,
             random: Mutex::new(sunrise_java_properties::now_millis() as u64 | 1),

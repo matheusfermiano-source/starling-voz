@@ -4640,6 +4640,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "starling-desktop"
+version = "0.1.0"
+dependencies = [
+ "jei",
+ "log",
+ "starling-platform",
+ "sunrise-controllers",
+ "sunrise-game",
+ "sunrise-inventory",
+ "sunrise-perf-overlay",
+ "sunrise-platform",
+ "sunrise-reconnect",
+]
+
+[[package]]
 name = "starling-pad-bridge"
 version = "0.1.0"
 
@@ -4647,6 +4662,7 @@ version = "0.1.0"
 name = "starling-platform"
 version = "0.1.0"
 dependencies = [
+ "starling-voice",
  "sunrise-platform",
 ]
 
@@ -6026,6 +6042,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2 0.10.9",
+ "starling-voice",
  "sunrise-assets",
  "sunrise-bench",
  "sunrise-border",

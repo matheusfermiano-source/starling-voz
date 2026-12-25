@@ -4,7 +4,7 @@
 //! meets none of them. Starling's Android entry (crates/sunrise-client/src/android_lib.rs
 //! `register_parts`) calls [`register`] before the game starts.
 //!
-//! For now this is Starling's text: the keys of Starling's screens and options, and Starling's
+//! This is voice chat's settings, texts and HUD (crates/starling-voice), and Starling's text: the keys of Starling's screens and options, and Starling's
 //! translations of them, in `assets/lang/<code>.json`. Sunrise's own lang files stay as Sunrise
 //! has them. A key Sunrise's files have as well would lose to the engine's text (and the lang
 //! tests refuse it), so every key here is Starling's alone.
@@ -14,8 +14,8 @@ use sunrise_platform::lang;
 pub static LANG: &lang::Files = include!(concat!(env!("OUT_DIR"), "/locales.rs"));
 
 /// Registers Starling's parts with the game. Before the game starts: a later call is refused.
-pub fn register() -> [Result<(), sunrise_platform::hooks::TooLate>; 1] {
-    [lang::register(LANG)]
+pub fn register() -> impl Iterator<Item = Result<(), sunrise_platform::hooks::TooLate>> {
+    std::iter::once(lang::register(LANG)).chain(starling_voice::panel::register())
 }
 
 #[cfg(test)]

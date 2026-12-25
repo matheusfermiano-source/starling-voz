@@ -321,6 +321,7 @@ impl Hub {
 
     /// After every level: `PlayerList.tick`.
     pub fn end_tick(&mut self) {
+        self.place_voices();
         let latencies: Vec<_> = self
             .guests
             .iter()

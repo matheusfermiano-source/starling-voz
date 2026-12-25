@@ -7,6 +7,8 @@ rust-version.workspace = true
 description = "Portable simulation engines (entities, mobs, motion, health, crafting, menus, saves, worldgen, LAN); no desktop or GPU stack"
 
 [dependencies]
+# Starling: voice chat (lan/voice.rs).
+starling-voice = { path = "../starling-voice" }
 sunrise-assets = { path = "../sunrise-assets" }
 sunrise-bench = { path = "../sunrise-bench" }
 sunrise-border = { path = "../sunrise-border" }

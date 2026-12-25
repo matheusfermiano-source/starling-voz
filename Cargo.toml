@@ -4,6 +4,7 @@ members = [
     "crates/starling-catalog",
     "crates/starling-platform",
     "crates/starling-pad-bridge",
+    "crates/starling-desktop",
     "crates/starling-voice",
     "crates/sunrise-mod-vocab",
     "crates/sunrise-game-discovery",

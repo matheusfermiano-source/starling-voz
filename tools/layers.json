@@ -112,6 +112,8 @@
     "sunrise-entity-data": "engine",
     "starling-account": "engine",
     "starling-platform": "platform",
+    "starling-voice": "engine",
+    "starling-desktop": "sunrise",
     "starling-catalog": "platform",
     "sunrise-android": "sunrise"
   },
@@ -149,6 +151,7 @@
       "sunrise-perf-format",
       "sunrise-level",
       "sunrise-sim",
+      "starling-voice",
       "sunrise-system",
       "sunrise-bench",
       "sunrise-entity-data"
@@ -177,6 +180,10 @@
     {
       "edge": "sunrise-mod-package -> sunrise-shader-api",
       "reason": "The optional `index` feature validates shader packages in the registry index; the portable crates take sunrise-mod-package without it."
+    },
+    {
+      "edge": "starling-voice -> sunrise-hooks",
+      "reason": "Voice chat's settings, texts and HUD are client-only behind its `client` feature; the server's relay is built without them."
     }
   ],
   "allowed": [

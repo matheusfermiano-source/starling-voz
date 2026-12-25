@@ -5,10 +5,11 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish = false
-description = "Starling's parts above Sunrise's engine, registered through its platform registries (docs/layers.md) so no engine file holds them: Starling's text"
+description = "Starling's parts above Sunrise's engine, registered through its platform registries (docs/layers.md) so no engine file holds them: Starling's text and voice chat's settings and HUD"
 
 [dependencies]
 sunrise-platform = { path = "../sunrise-platform" }
+starling-voice = { path = "../starling-voice", features = ["client"] }
 
 [lints]
 workspace = true

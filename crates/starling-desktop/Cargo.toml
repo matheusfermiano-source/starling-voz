@@ -1,0 +1,30 @@
+[package]
+name = "starling-desktop"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Starling Voz on a computer: the platform's game with the in-game parts the phone has, voice chat included, and none of Sunrise's services"
+
+# The binary holds no tests, so `cargo test` links no empty harness for it.
+[[bin]]
+name = "starling-voz"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+sunrise-game = { path = "../sunrise-game", default-features = false, features = ["audio", "sunrise-extras"] }
+sunrise-platform = { path = "../sunrise-platform" }
+sunrise-perf-overlay = { path = "../sunrise-perf-overlay" }
+sunrise-reconnect = { path = "../sunrise-reconnect" }
+# Voice chat, and the texts of Starling's own screens.
+starling-platform = { path = "../starling-platform" }
+# Sunrise's built-in mods, as the phone ships them.
+sunrise-inventory = { path = "../../extras/mods/inventory" }
+jei = { path = "../../extras/mods/jei" }
+sunrise-controllers = { path = "../../extras/mods/controllers" }
+log = "0.4"
+
+[lints]
+workspace = true
