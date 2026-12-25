@@ -1,0 +1,20 @@
+[package]
+name = "starling-voice"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Proximity voice chat over the game's own connection: the wire format, the server's relay and, with `client`, capture and playback."
+
+[dependencies]
+log = { version = "0.4", optional = true }
+rusty-opus = { version = "1", optional = true }
+sunrise-mod-vocab = { path = "../sunrise-mod-vocab", optional = true }
+
+[features]
+# The player's side: the Opus codec, the microphone and the speakers' streams.
+client = ["dep:rusty-opus", "dep:sunrise-mod-vocab", "dep:log"]
+
+[lints]
+workspace = true
