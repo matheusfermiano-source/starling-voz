@@ -43,6 +43,7 @@ ORIGINAL_ANDROID = {
     "packaging/android/java/io/github/juanluci/starling/NativeMods.java",
     "packaging/android/java/io/github/juanluci/starling/WorkService.java",
     "packaging/android/java/io/github/juanluci/starling/SunriseImport.java",
+    "packaging/android/java/io/github/juanluci/starling/StarlingImport.java",
     "packaging/android/java/io/github/juanluci/starling/GameFolder.java",
     "packaging/android/java/io/github/juanluci/starling/GameFolderProvider.java",
     # The same activity before the app was named Starling, in the history.
