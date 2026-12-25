@@ -36,6 +36,9 @@ def main():
     for file in ("LICENSE", "THIRD_PARTY_NOTICES.md", "research-lock.json"):
         shutil.copy2(ROOT / file, folder)
     shutil.copytree(ROOT / "licenses", folder / "licenses")
+    # Their sources too (build_apk.py's PREPARE_KIT): sunrise-prepare checks the classes against them.
+    java = "mods/sunrise/src/test/java"
+    shutil.copytree(ROOT / java, folder / java)
     for part in ("server", "client"):
         shutil.copytree(exporters / part, folder / "exporters" / part)
     shutil.copy2(exporters / "manifest.json", folder / "exporters")
