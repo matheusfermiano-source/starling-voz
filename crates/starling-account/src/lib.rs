@@ -67,8 +67,16 @@ const RENEW_BEFORE: u64 = 3600;
 /// and Sunrise's were approved for their builds only (docs/forking.md): without one, the Microsoft
 /// sign-in says that no app is configured, and offline profiles and Ely.by accounts play.
 pub fn client_id() -> Option<String> {
-    let id = std::env::var("STARLING_MSA_CLIENT_ID").ok()?;
-    Some(id.trim().to_owned()).filter(|id| !id.is_empty())
+    let id = std::env::var("STARLING_MSA_CLIENT_ID").ok();
+    // The tests' sign-ins go to a mock, which takes any app.
+    #[cfg(test)]
+    let id = id.or_else(|| Some("test-app".to_owned()));
+    configured(id)
+}
+
+/// The app a build was given, and no other project's when it was given none.
+fn configured(id: Option<String>) -> Option<String> {
+    Some(id?.trim().to_owned()).filter(|id| !id.is_empty())
 }
 
 /// Where the requests go: the real services, or a mock in tests.
