@@ -13,7 +13,7 @@ It is not made, endorsed or supported by the Starling or Sunrise projects: repor
 ## Talking
 
 - Join a server that has voice chat. A server without it plays as always, and players without voice chat play beside those who have it.
-- Hold the microphone button on the phone, or **V** on a computer. **Options > Sunrise Settings > Extras > Voice Chat** turns voice chat off, or keeps the microphone open so that it speaks when you do.
+- Hold the microphone button on the phone, or **V** on a computer. **Options > Sunrise Settings > Gameplay > Voice Chat** turns voice chat off, or keeps the microphone open so that it speaks when you do.
 - The names of those talking show in the corner. Someone hidden in Social Interactions is not heard.
 - Voices go through the server and are not recorded. They are not encrypted on servers in offline mode.
 
