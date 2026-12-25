@@ -40,6 +40,9 @@ const CUSTOM_SERVER: &str = "build-server";
 const PUBLISHED_SERVER: &str = "published-build-server";
 /// In the folder of a build from the player's own server: which one.
 const CAME_FROM: &str = "server";
+/// Why Compile does nothing until the player names a build server.
+const NO_SERVICE: &str =
+    "Starling Voz has no build service. Set your own with Build server to compile native mods.";
 /// The button that compiles on GitHub's machines (`Act::CompileOnGithub`).
 const USE_GITHUB: &str = "Use GitHub (slower)";
 /// What the service takes in one request (`MAX_BODY`).
@@ -1842,6 +1845,11 @@ fn compile(version: &str, github: bool, shared: &Mutex<Shared>) -> Result<String
     };
     let for_development = std::env::var("SUNRISE_BUILD_SERVER").ok();
     let custom = for_development.is_none().then(custom_server).flatten();
+    // Starling's service builds Starling's own releases, on its authors' account: this game is
+    // another one, so its player's mods go only to a build server they named.
+    if for_development.is_none() && custom.is_none() {
+        return Err(NO_SERVICE.to_owned());
+    }
     // Starling's own service builds in Starling's own repository, also before its answer says so.
     let own_service = for_development.is_none() && custom.is_none();
     let server = for_development

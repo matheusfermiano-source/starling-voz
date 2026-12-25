@@ -78,7 +78,7 @@ pub fn get_from_hosts(url: &str, hosts: &[&str]) -> Result<Option<ureq::Response
             .get(address)
             .set(
                 "User-Agent",
-                "starling-client/starling (github.com/starling-client/starling)",
+                "matheusfermiano-source/starling-voz (github.com/matheusfermiano-source/starling-voz)",
             )
             .call()
         {

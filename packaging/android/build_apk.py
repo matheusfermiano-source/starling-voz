@@ -35,15 +35,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
-APPLICATION_ID = "io.github.juanluci.starling"
-LABEL = "Starling"
+APPLICATION_ID = "io.github.matheusfermiano_source.starling_voz"
+LABEL = "Starling Voz"
 # --dev and --preview: an app of its own, installed beside the release (which a build signed with
 # another key cannot install over), with its own folder (StarlingActivity.sharedFolder: StarlingDev,
 # StarlingPreview) and its own sign-in and game files. Preview is what starling-client/starling's
 # CI builds, signed with that repository's test key: the release key stays out of it.
 DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
-VERSION_NAME = "0.9.3"
+VERSION_NAME = "0.9.3-voz.1"
 VERSION_CODE = 17
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
@@ -73,11 +73,6 @@ BUILD_ID_FLAGS = "-C link-arg=-Wl,--build-id=sha1"
 # pinned stable Rust take both flags.
 TLS_FLAGS = "-Z has-thread-local=yes"
 BUILD_STD = "-Zbuild-std=std,panic_unwind"
-ICONS = {
-    "mipmap-mdpi": "48x48",
-    "mipmap-xxhdpi": "128x128",
-    "mipmap-xxxhdpi": "256x256",
-}
 # What sunrise-prepare reads from its version folder on the phone (assets/prepare-kit.zip):
 # the pins, original sources and verified original exporter classes. The phone
 # runs these against the player's jars; ARM32's runtime has no javac module.
@@ -389,14 +384,8 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
     (out / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
     res = out / "res"
     shutil.rmtree(res, ignore_errors=True)
-    for folder, size in ICONS.items():
-        target = res / folder
-        target.mkdir(parents=True)
-        shutil.copyfile(
-            ROOT / "packaging" / "icons" / "hicolor" / size / "apps" / "sunrise.png",
-            target / "ic_launcher.png",
-        )
-    # The window themes (res/: the starting window's icon and background).
+    # The window themes (res/: the starting window's icon and background) and Starling Voz's icon, adaptive only:
+    # every Android this runs on (MIN_SDK) has adaptive icons.
     shutil.copytree(HERE / "res", res, dirs_exist_ok=True)
     # The Preview's own icon (res-preview/: tools/android_adaptive_icon.py over
     # packaging/icons/starling-murmuration-preview.svg), so it reads apart from Starling beside it.
@@ -534,11 +523,11 @@ def main():
     )
     parser.add_argument(
         "--dev", action="store_true",
-        help=f"Starling Dev ({APPLICATION_ID}{DEV_SUFFIX}), installed beside the release",
+        help=f"Starling Voz Dev ({APPLICATION_ID}{DEV_SUFFIX}), installed beside the release",
     )
     parser.add_argument(
         "--preview", action="store_true",
-        help=f"Starling Preview ({APPLICATION_ID}{VARIANTS['preview'][0]}), the organisation's CI build",
+        help=f"Starling Voz Preview ({APPLICATION_ID}{VARIANTS['preview'][0]}), the organisation's CI build",
     )
     parser.add_argument(
         "--online", action="store_true",

@@ -233,6 +233,12 @@ still come from the masters. While winit holds its own pointer grab (`CursorGrab
 grab mode winit's X11 backend supports), an X server speaking XInput 2.1 or later sends a client
 each master raw event twice, so mouse look turned twice as far (#3022); each slave's arrives once.
 
+## rusty-opus
+
+Voice chat (`crates/starling-voice`) links [rusty-opus](https://github.com/Remade-With-Rust/rusty-opus), a Rust port of
+the Opus codec by restsend.com, the Xiph.Org Foundation, Skype Limited and the other Opus authors, licensed under
+BSD-3-Clause (`licenses/rusty-opus-COPYING.txt`, which also points to Opus's royalty-free patent licences).
+
 ## Pixelify Sans
 
 `crates/sunrise-theme/fonts/PixelifySans-*.ttf` is [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans)

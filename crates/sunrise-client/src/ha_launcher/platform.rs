@@ -286,7 +286,7 @@ pub fn cache_dir() -> Option<std::path::PathBuf> {
 }
 
 pub fn open_repository() -> bool {
-    open_url("https://github.com/starling-client/starling")
+    open_url("https://github.com/matheusfermiano-source/starling-voz")
 }
 /// Starling's Discord server, through its invite (the Discord app takes it when installed).
 pub fn open_discord() -> bool {

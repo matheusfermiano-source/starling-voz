@@ -1,7 +1,8 @@
 //! Where Starling's releases come out, and what of a release is Starling's: for the update prompt
 //! (game/update_offer.rs) and the native mod builds (game/native_builds.rs), on Android.
 //!
-//! Starling and Horizon Android are one project now, in the organisation's repository
+//! Starling Voz asks its own repository only ([`REPOSITORIES`]). What follows is Starling's, which
+//! it comes from. Starling and Horizon Android are one project now, in the organisation's repository
 //! (starling-client/starling); Starling's own (JuanLuci/starling) is where its releases came out
 //! before, and still do until the merged one. Both are asked, the organisation's first, so an
 //! install follows the releases wherever they come out. The organisation's repository also holds
@@ -19,8 +20,9 @@ pub const APK_PREFIX: &str = if starling_account::OFFLINE {
     "starling-online"
 };
 
-/// The repositories, as GitHub's API names them, the organisation's first.
-pub const REPOSITORIES: [&str; 2] = ["starling-client/starling", "JuanLuci/starling"];
+/// The repositories, as GitHub's API names them: Starling Voz's own. Starling's releases are signed
+/// with another key and have no voice chat.
+pub const REPOSITORIES: [&str; 1] = ["matheusfermiano-source/starling-voz"];
 
 /// A repository's latest release, as GitHub's API serves it.
 pub fn latest_url(repository: &str) -> String {

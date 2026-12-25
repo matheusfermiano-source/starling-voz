@@ -1,3 +1,37 @@
+# Starling Voz
+
+**Starling with proximity voice chat.** An unofficial fork of [Starling](https://github.com/starling-client/starling) 0.9.3, the Android port of Minecraft: Java Edition 26.3, which is based on [Sunrise](https://github.com/sunrise-org/sunrise). You hear the players near you, from where they are, and a voice fades with distance. It is free, with its complete source here, under [the same licence](LICENSE).
+
+It is not made, endorsed or supported by the Starling or Sunrise projects: report its problems [here](https://github.com/matheusfermiano-source/starling-voz/issues), not to them.
+
+> Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. It contains no Minecraft code, assets or data: you need your own legally obtained copy of Minecraft: Java Edition 26.3.
+
+## Download
+
+[The releases page](https://github.com/matheusfermiano-source/starling-voz/releases) has the APKs, `arm64-v8a` for most phones and `armeabi-v7a` for older 32-bit ones, and the game for computers. The app installs beside Starling, with a `StarlingVoz` folder of its own.
+
+## Talking
+
+- Join a server that has voice chat. A server without it plays as always, and players without voice chat play beside those who have it.
+- Hold the microphone button on the phone, or **V** on a computer. **Options > Sunrise Settings > Extras > Voice Chat** turns voice chat off, or keeps the microphone open so that it speaks when you do.
+- The names of those talking show in the corner. Someone hidden in Social Interactions is not heard.
+- Voices go through the server and are not recorded. They are not encrypted on servers in offline mode.
+
+## Voice chat on your server
+
+This source's own dedicated server and LAN worlds have it, with nothing to open or configure: voice travels on the game's connection. `STARLING_VOICE=0` in the server's environment turns it off. [docs/voice-chat.md](docs/voice-chat.md) has the protocol, for other servers and clients.
+
+## What differs from Starling
+
+- Voice chat, and nothing else in the game.
+- No Microsoft sign-in: that needs an app registration of its own, and Starling's and Sunrise's are theirs alone. Offline profiles and Ely.by accounts work.
+- No build service for native mods, unless you name one of your own.
+- Updates come from this repository only.
+
+What follows is Starling's own README; its downloads, Discord and roadmap are Starling's.
+
+---
+
 <p align="center">
   <img src="https://img.shields.io/badge/Minecraft-Java%2026.3-5D9C3F" alt="Minecraft Java 26.3">
   <img src="https://img.shields.io/badge/Rust-stable-B7410E?logo=rust&logoColor=white" alt="Rust">
