@@ -4652,6 +4652,7 @@ dependencies = [
  "sunrise-perf-overlay",
  "sunrise-platform",
  "sunrise-reconnect",
+ "winresource",
 ]
 
 [[package]]

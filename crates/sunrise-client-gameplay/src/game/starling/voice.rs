@@ -82,6 +82,7 @@ fn trouble(refusal: MicRefusal) -> &'static str {
 
 impl ClientGame<'_> {
     /// Whether voice chat works here: the server has it and the player has it on.
+    #[cfg(target_os = "android")]
     pub(in crate::game) fn voice_offered(&self) -> bool {
         panel::on()
             && self
