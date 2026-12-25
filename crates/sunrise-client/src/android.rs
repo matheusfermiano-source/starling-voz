@@ -525,6 +525,58 @@ pub fn import_sunrise_android() -> bool {
     .unwrap_or(false)
 }
 
+/// Whether Starling is on the phone: this app offers to bring the player's things over from it.
+pub fn starling_installed() -> bool {
+    with_activity(|env, activity| {
+        env.call_method(activity, "starlingInstalled", "()Z", &[])?
+            .z()
+    })
+    .unwrap_or(false)
+}
+
+/// The system's folder picker on Starling's folder, which StarlingImport.java copies to
+/// `starling_import::picked_dir`. False when Starling is not installed.
+pub fn import_starling() -> bool {
+    with_activity(|env, activity| {
+        env.call_method(activity, "importFromStarling", "()Z", &[])?
+            .z()
+    })
+    .unwrap_or(false)
+}
+
+/// Where StarlingImport.java's copy stands (its `state`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StarlingImport {
+    Idle,
+    Copying,
+    Failed,
+}
+
+pub fn starling_import() -> StarlingImport {
+    let state =
+        with_activity(|env, activity| env.call_method(activity, "starlingImport", "()I", &[])?.i());
+    match state {
+        Some(1) => StarlingImport::Copying,
+        Some(2) => StarlingImport::Failed,
+        _ => StarlingImport::Idle,
+    }
+}
+
+/// The game folder this start chose (`game_folder`), above the launcher's profiles.
+static GAME_FOLDER: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn chosen_game_folder() -> PathBuf {
+    GAME_FOLDER
+        .get()
+        .cloned()
+        .unwrap_or_else(logging::private_home)
+}
+
+/// Starling's folder in shared storage, when this app may read it and it has something to bring.
+pub fn starling_folder() -> Option<PathBuf> {
+    crate::starling_import::shared_source(SHARED_FOLDER.get()?)
+}
+
 /// Android's setting that allows it, in a task of its own: home and the icon come back to the
 /// game.
 pub fn open_file_access_settings() {
@@ -1713,6 +1765,15 @@ pub fn main(app: AndroidApp, hooks: Start) {
     let _ = std::fs::create_dir_all(&private);
     let mut notes = Vec::new();
     let folder = game_folder(&private, &mut notes);
+    let _ = GAME_FOLDER.set(folder.clone());
+    // The settings brought over from Starling, before the launcher or the game reads its own.
+    let staged = crate::starling_import::staged_dir(&private);
+    let replaced = crate::starling_import::replaced_dir(&private);
+    if let Err(e) = crate::starling_import::apply(&staged, &folder, &replaced) {
+        notes.push(format!(
+            "Starling Voz: Starling's settings are not in place: {e}"
+        ));
+    }
     // Horizon Android's launcher, or the game in the instance it chose: one of them a process.
     let chosen = crate::ha_launcher::start(&private, &folder);
     let home = match &chosen {

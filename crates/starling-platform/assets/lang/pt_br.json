@@ -321,5 +321,16 @@
   "sunrise.radial.action.key_screenshot": "Captura de tela",
   "sunrise.radial.page.camera": "Câmera",
   "sunrise.radial.page.general": "Geral",
-  "sunrise.radial.page.new": "Nova página"
+  "sunrise.radial.page.new": "Nova página",
+  "starling.account.setup.intro_voz": "Toque em Jogar offline e digite seu nome de jogador, ou entre no Ely.by. Para os servidores em que você já joga, use exatamente o mesmo nome. Depois, o Starling Voz baixa os arquivos originais da Mojang e os prepara neste aparelho (cerca de 1,5 GB).",
+  "starling.bring.title": "Já usa o Starling?",
+  "starling.bring.ask": "O Starling Voz pode copiar seus servidores, ajustes, controles de toque, mundos e pacotes do Starling. Os ajustes daqui são trocados; o Starling fica com os dele. Feche o Starling antes.",
+  "starling.bring.pick": "Na tela que abre, na pasta do Starling, toque em Usar esta pasta e depois em Permitir.",
+  "starling.bring.copying": "Copiando do Starling. Deixe o app aberto: ele reinicia sozinho.",
+  "starling.bring.failed": "A cópia não terminou, e seus ajustes continuam como estavam. Feche o Starling, veja se o celular tem espaço livre e tente de novo, escolhendo a pasta do próprio Starling se o celular pedir uma.",
+  "starling.bring.yes": "Copiar",
+  "starling.bring.no": "Agora não",
+  "starling.bring.open": "Escolher a pasta",
+  "starling.bring.again": "Tentar de novo",
+  "starling.bring.restart": "Trazendo suas coisas do Starling…"
 }

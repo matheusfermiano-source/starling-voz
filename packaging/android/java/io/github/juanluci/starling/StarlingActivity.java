@@ -77,6 +77,8 @@ public class StarlingActivity extends NativeActivity {
     private static final int PICK_FILE = 1;
     /** Horizon Android's folder picked: its worlds and packs come over (SunriseImport). */
     private static final int PICK_SUNRISE = 2;
+    /** Starling's folder picked: the player's things come over (StarlingImport). */
+    private static final int PICK_STARLING = 6;
     /** Android's answer to the permissions the running build's mods need. */
     private static final int MOD_PERMISSIONS = 3;
     /** The request code of voice chat's microphone (microphoneAllowed). */
@@ -486,6 +488,9 @@ public class StarlingActivity extends NativeActivity {
         } else if (requestCode == PICK_SUNRISE && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             SunriseImport.start(this, data.getData());
+        } else if (requestCode == PICK_STARLING && resultCode == RESULT_OK && data != null
+                && data.getData() != null) {
+            StarlingImport.start(this, data.getData());
         } else if (requestCode == PICK_DOCUMENT) {
             nativeDocumentResult(requestCode, resultCode,
                     data == null || data.getData() == null ? null : data.getData().toString());
@@ -875,6 +880,38 @@ public class StarlingActivity extends NativeActivity {
             }
         });
         return true;
+    }
+
+    /** Whether Starling is on the phone, so the player's things in it can come over. */
+    public boolean starlingInstalled() {
+        return StarlingImport.installed(this);
+    }
+
+    /**
+     * The system's folder picker on Starling's folder, which StarlingImport copies for the game
+     * (starling_import.rs). False when Starling is not installed.
+     */
+    public boolean importFromStarling() {
+        if (!StarlingImport.installed(this)) {
+            return false;
+        }
+        StarlingImport.asked();
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    startActivityForResult(StarlingImport.picker(), PICK_STARLING);
+                } catch (ActivityNotFoundException e) {
+                    StarlingImport.noPicker();
+                }
+            }
+        });
+        return true;
+    }
+
+    /** Where StarlingImport's copy stands: its COPYING or FAILED, else 0. */
+    public int starlingImport() {
+        return StarlingImport.state();
     }
 
     /**

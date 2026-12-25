@@ -11,6 +11,7 @@ mod onboarding;
 use account_form::{Form, Kind};
 
 use super::{Audio, Loading, UiResources};
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::time::Instant;
 use sunrise_client::{
@@ -28,6 +29,9 @@ enum Step {
     /// game's files are where a player can reach them, and a bug report's log with them.
     #[cfg(target_os = "android")]
     Folder(super::files_offer::Stage),
+    /// Starling is on the phone: the player's things in it can come over (files_offer.rs).
+    #[cfg(target_os = "android")]
+    Starling(super::files_offer::Bring),
     /// Horizon Android is on the phone: its worlds and resource packs can come over
     /// (SunriseImport.java). True once its folder was asked for: they are arriving.
     #[cfg(target_os = "android")]
@@ -86,6 +90,11 @@ enum Action {
     /// Not now (asked again on the title screen only if not turned down), or Later.
     #[cfg(target_os = "android")]
     FolderLater,
+    /// The player's things in Starling: bring them over, or not.
+    #[cfg(target_os = "android")]
+    Starling,
+    #[cfg(target_os = "android")]
+    StarlingNo,
     /// Horizon Android's folder in the system's picker (again, if the player came back without
     /// picking it).
     #[cfg(target_os = "android")]
@@ -139,6 +148,8 @@ pub struct Setup {
     /// The Starling folder put off for this start (Later).
     #[cfg(target_os = "android")]
     folder_later: bool,
+    #[cfg(target_os = "android")]
+    starling: super::files_offer::StarlingOffer,
     /// Whether Horizon Android is installed, asked of Android once.
     #[cfg(target_os = "android")]
     sunrise_installed: Cell<Option<bool>>,
@@ -303,6 +314,10 @@ fn account_step(setup: &Setup, state: State) -> Step {
             }
             // After the folder: what comes over lands in the game folder that stays.
             #[cfg(target_os = "android")]
+            if let Some(stage) = setup.starling.stage {
+                return Step::Starling(stage);
+            }
+            #[cfg(target_os = "android")]
             if sunrise_offer(setup) {
                 return Step::Sunrise(setup.sunrise_picked);
             }
@@ -341,6 +356,19 @@ fn folder_offer(setup: &Setup) -> Option<super::files_offer::Stage> {
     } else {
         Stage::Ask
     })
+}
+
+/// The name the player has in the launcher, else the one they chose in the game: also brought over
+/// from Starling, whose launcher settings are in the game folder.
+#[cfg(target_os = "android")]
+fn launcher_name() -> String {
+    use crate::ha_launcher::{backend, catalog::Config};
+    [backend::data_dir(), crate::android::chosen_game_folder()]
+        .iter()
+        .map(|home| Config::load(home).name)
+        .find(|name| !name.trim().is_empty())
+        .or_else(|| sunrise_client::offline_name::chosen(&sunrise_client::logging::game_home()))
+        .unwrap_or_default()
 }
 
 /// Written once the player answered Horizon Android's offer (Next or Skip here, Done or Not now
@@ -402,12 +430,17 @@ fn transfer_details(
 }
 
 /// What the step says: title, body, and the line under it.
-fn texts(step: &Step) -> (&'static str, String, Option<String>) {
-    match step {
+fn texts(step: &Step) -> (Cow<'static, str>, String, Option<String>) {
+    let (title, body, note) = match step {
         #[cfg(target_os = "android")]
         Step::Folder(stage) => {
             let [title, body, ..] = super::files_offer::texts(*stage);
             (title, body.into(), None)
+        }
+        #[cfg(target_os = "android")]
+        Step::Starling(stage) => {
+            let [title, body, ..] = super::files_offer::starling_texts(*stage);
+            return (title.into(), body, None);
         }
         #[cfg(target_os = "android")]
         Step::Sunrise(false) => (
@@ -426,6 +459,7 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
                 .into(),
             None,
         ),
+        Step::Start if !accounts::microsoft() => ("Set up Starling Voz", tr("setup.intro_voz"), None),
         Step::Start => ("Set up Starling", tr("setup.intro"), None),
         Step::Offline => (
             "Are you sure?",
@@ -524,7 +558,8 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
             },
             Some(failure.lines().take(4).collect::<Vec<_>>().join("\n")),
         ),
-    }
+    };
+    (title.into(), body, note)
 }
 
 /// The fraction done, for the bar.
@@ -551,6 +586,15 @@ fn buttons(step: &Step) -> Vec<(String, Action)> {
             ]
         }
         #[cfg(target_os = "android")]
+        Step::Starling(
+            super::files_offer::Bring::Receiving | super::files_offer::Bring::Copying,
+        ) => Vec::new(),
+        #[cfg(target_os = "android")]
+        Step::Starling(stage) => {
+            let [_, _, primary, other] = super::files_offer::starling_texts(*stage);
+            vec![(primary, Action::Starling), (other, Action::StarlingNo)]
+        }
+        #[cfg(target_os = "android")]
         Step::Sunrise(false) => vec![
             literal("Bring them over", Action::Sunrise),
             literal("Skip", Action::SunriseDone),
@@ -568,6 +612,12 @@ fn buttons(step: &Step) -> Vec<(String, Action)> {
         // The online build (accounts::OFFLINE off): a Microsoft account only.
         Step::Start if !accounts::OFFLINE => vec![
             (tr("setup.microsoft"), Action::SignIn),
+            (tr("setup.import"), Action::Pick),
+        ],
+        // Starling Voz has no app of its own at Microsoft: what it can't do is not offered.
+        Step::Start if !accounts::microsoft() => vec![
+            (tr("setup.offline_title"), Action::Offline),
+            (tr("setup.ely_title"), Action::Ely),
             (tr("setup.import"), Action::Pick),
         ],
         Step::Start => vec![
@@ -663,6 +713,17 @@ impl Loading {
     /// preparing once the files are there, and the game loaded once they are prepared.
     pub(super) fn poll_setup(&mut self) {
         self.setup.fishing.update(Instant::now());
+        // Starling's things, before anything is downloaded and behind the folder's offer: they land
+        // in the game folder that stays.
+        #[cfg(target_os = "android")]
+        if self.setup.form.is_none()
+            && matches!(accounts::files(), Files::Missing)
+            && matches!(accounts::state(), State::Offline | State::OfflineProfile(_))
+            && preparer::stage() == Stage::Idle
+            && folder_offer(&self.setup).is_none()
+        {
+            self.setup.starling.poll(true);
+        }
         if self.setup.form.as_mut().is_some_and(Form::poll) {
             self.setup_action(Action::SubmitForm);
         }
@@ -848,7 +909,14 @@ impl Loading {
         };
         ui.rounded(x, y, card_w, card_h, 14.0, card);
         ui.border(x, y, card_w, card_h, 14.0, color::border());
-        ui.text(Face::Semibold, 18.0, x + pad, y + pad, color::text(), title);
+        ui.text(
+            Face::Semibold,
+            18.0,
+            x + pad,
+            y + pad,
+            color::text(),
+            &title,
+        );
         let mut ty = y + pad + 26.0 + 12.0;
         for line in &lines {
             ui.text(Face::Regular, 14.0, x + pad, ty, color::MUTED, line);
@@ -1147,6 +1215,10 @@ impl Loading {
                 self.setup.folder_later = true;
             }
             #[cfg(target_os = "android")]
+            Action::Starling => self.setup.starling.bring(),
+            #[cfg(target_os = "android")]
+            Action::StarlingNo => self.setup.starling.turn_down(),
+            #[cfg(target_os = "android")]
             Action::Sunrise => {
                 if crate::android::import_sunrise_android() {
                     self.setup.sunrise_picked = true;
@@ -1168,6 +1240,8 @@ impl Loading {
                 self.setup.offline_asked = false;
                 accounts::sign_in();
             }
+            // The question is whether they'd rather sign in with Microsoft.
+            Action::Offline if !accounts::microsoft() => self.setup_action(Action::PlayOffline),
             Action::Offline => self.setup.offline_asked = true,
             Action::PlayOffline => {
                 self.setup.offline_asked = false;
@@ -1178,12 +1252,7 @@ impl Loading {
                     State::SignedIn(account) => account.name,
                     // The launcher's name: on Android, where the launcher is.
                     #[cfg(target_os = "android")]
-                    _ => {
-                        crate::ha_launcher::catalog::Config::load(
-                            &crate::ha_launcher::backend::data_dir(),
-                        )
-                        .name
-                    }
+                    _ => launcher_name(),
                     #[cfg(not(target_os = "android"))]
                     _ => String::new(),
                 };

@@ -81,7 +81,7 @@ final class SunriseImport {
     }
 
     /** One document of the tree: its id, its name, and whether it is a folder. */
-    private static final class Item {
+    static final class Item {
         final String id;
         final String name;
         final boolean folder;
@@ -186,7 +186,7 @@ final class SunriseImport {
         }
     }
 
-    private static List<Item> children(ContentResolver files, Uri tree, String id)
+    static List<Item> children(ContentResolver files, Uri tree, String id)
             throws IOException {
         return items(files, DocumentsContract.buildChildDocumentsUriUsingTree(tree, id));
     }
@@ -215,7 +215,7 @@ final class SunriseImport {
         return items;
     }
 
-    private static InputStream open(ContentResolver files, Uri tree, String id)
+    static InputStream open(ContentResolver files, Uri tree, String id)
             throws IOException {
         InputStream in =
                 files.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id));
@@ -225,7 +225,7 @@ final class SunriseImport {
         return in;
     }
 
-    private static void copy(InputStream in, OutputStream out) throws IOException {
+    static void copy(InputStream in, OutputStream out) throws IOException {
         byte[] buffer = new byte[1 << 16];
         for (int n; (n = in.read(buffer)) > 0; ) {
             out.write(buffer, 0, n);

@@ -10,6 +10,15 @@ It is not made, endorsed or supported by the Starling or Sunrise projects: repor
 
 [The releases page](https://github.com/matheusfermiano-source/starling-voz/releases) has the APKs, `arm64-v8a` for most phones and `armeabi-v7a` for older 32-bit ones, and the game for computers. The app installs beside Starling, with a `StarlingVoz` folder of its own.
 
+## Coming from Starling
+
+Starling Voz can't install over Starling: Android takes an update only from an app's own authors. The first start offers to copy your things over instead, and Starling keeps its own.
+
+- **Copied:** servers, settings, touch controls, worlds, resource packs, shaders, mods that need no compiling, and skins.
+- **Allow the folder when the app asks for it.** When Starling keeps its files in the phone's `Starling` folder, the copy then needs nothing else. When it does not, the phone shows Starling's folder: tap **Use this folder**, then **Allow**. Launcher settings, its other profiles and touch presets you made come only the first way.
+- **Not copied:** sign-ins and the game's own files, which no other app can read. The game's files are downloaded once more. Type the same player name as in Starling, letter by letter, to be the same player on servers in offline mode.
+- Your settings from before the copy stay in the app's private files, and screenshots and backups stay with Starling.
+
 ## Talking
 
 - Join a server that has voice chat. A server without it plays as always, and players without voice chat play beside those who have it.
@@ -23,7 +32,8 @@ This source's own dedicated server and LAN worlds have it, with nothing to open 
 
 ## What differs from Starling
 
-- Voice chat, and nothing else in the game.
+- Voice chat, and nothing else in the game itself.
+- It offers to copy your things from Starling.
 - No Microsoft sign-in: that needs an app registration of its own, and Starling's and Sunrise's are theirs alone. Offline profiles and Ely.by accounts work.
 - No build service for native mods, unless you name one of your own.
 - Updates come from this repository only.

@@ -7,6 +7,9 @@
 //! After it, the offer of Horizon Android's worlds and resource packs (SunriseImport.java), for a
 //! player who set Starling up before the setup made it (game/setup.rs): on a start while Sunrise
 //! Android is installed, until they answer it (Bring them over, then Done; or Not now).
+//!
+//! Before that one, the offer of what the player has in Starling (sunrise_client's
+//! starling_import.rs), which the setup makes too: [`StarlingOffer`] is both screens' own.
 use super::native_builds::{density, wrapped};
 use super::setup::{SUNRISE_LATER, sunrise_answered};
 use std::cell::Cell;
@@ -35,13 +38,140 @@ pub(super) enum Stage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Card {
     Folder(Stage),
+    Starling(Bring),
     /// Horizon Android's worlds and packs: true once the player picked its folder.
     Sunrise(bool),
+}
+
+/// Where bringing the player's things over from Starling stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Bring {
+    Ask,
+    /// Sent to the folder picker; asked again if they come back without picking.
+    Picking,
+    /// The picker's folder on its way into this app's files.
+    Receiving,
+    /// On its way into the game folder.
+    Copying,
+    Failed,
+}
+
+/// The offer to bring them over, for the setup and the title screen alike.
+#[derive(Default)]
+pub(super) struct StarlingOffer {
+    pub(super) stage: Option<Bring>,
+    started: bool,
+    /// Asked for, and on its way.
+    restarting: bool,
+    checked: Option<Instant>,
+}
+
+impl StarlingOffer {
+    /// Follows the copy, and starts the app again once it is whole: the settings are put in place
+    /// as it starts. `unasked` begins without a tap when there is nothing here to replace and
+    /// Starling's folder can be read.
+    pub(super) fn poll(&mut self, unasked: bool) {
+        use sunrise_client::starling_import::{self as import, Copying};
+        if self.restarting || self.checked.is_some_and(|t| t.elapsed() < CHECK) {
+            return;
+        }
+        self.checked = Some(Instant::now());
+        let private = sunrise_client::logging::private_home();
+        if !self.started {
+            self.started = true;
+            let source = crate::android::starling_folder();
+            if !import::answered(&private).exists()
+                && (source.is_some() || crate::android::starling_installed())
+            {
+                self.stage = Some(Bring::Ask);
+                if unasked
+                    && source.is_some()
+                    && import::fresh(&crate::android::chosen_game_folder())
+                {
+                    self.bring();
+                }
+            }
+        }
+        match self.stage {
+            Some(Bring::Ask | Bring::Picking | Bring::Receiving) => {
+                use crate::android::StarlingImport;
+                let picked = import::picked_dir(&private);
+                self.stage = match crate::android::starling_import() {
+                    StarlingImport::Copying => Some(Bring::Receiving),
+                    StarlingImport::Failed => Some(Bring::Failed),
+                    StarlingImport::Idle if picked.is_dir() => {
+                        import::start(picked, crate::android::chosen_game_folder(), private);
+                        Some(Bring::Copying)
+                    }
+                    StarlingImport::Idle => self.stage,
+                };
+            }
+            Some(Bring::Copying) => match import::copying() {
+                Copying::Done => {
+                    self.restarting = true;
+                    crate::android::restart_app_saying(&sunrise_client::lang::get(
+                        "starling.bring.restart",
+                    ));
+                }
+                Copying::Failed(_) => self.stage = Some(Bring::Failed),
+                Copying::Idle | Copying::Running(_) => {}
+            },
+            Some(Bring::Failed) | None => {}
+        }
+    }
+
+    /// Bring them over: read where they are, or picked by the player.
+    pub(super) fn bring(&mut self) {
+        let private = sunrise_client::logging::private_home();
+        if let Some(source) = crate::android::starling_folder() {
+            let home = crate::android::chosen_game_folder();
+            sunrise_client::starling_import::start(source, home, private);
+            self.stage = Some(Bring::Copying);
+        } else if crate::android::import_starling() {
+            self.stage = Some(Bring::Picking);
+        } else {
+            self.stage = Some(Bring::Failed);
+        }
+    }
+
+    /// Not now: not offered again.
+    pub(super) fn turn_down(&mut self) {
+        let private = sunrise_client::logging::private_home();
+        let _ = std::fs::write(sunrise_client::starling_import::answered(&private), b"");
+        self.stage = None;
+    }
+}
+
+/// The offer's title, body, and its two buttons (empty while it copies: nothing to choose).
+pub(super) fn starling_texts(stage: Bring) -> [String; 4] {
+    let say = |key: &str| sunrise_client::lang::get(&format!("starling.bring.{key}"));
+    let body = match stage {
+        Bring::Ask if crate::android::starling_folder().is_some() => say("ask"),
+        Bring::Ask => format!("{} {}", say("ask"), say("pick")),
+        Bring::Picking => say("pick"),
+        Bring::Receiving => say("copying"),
+        Bring::Copying => {
+            use sunrise_client::starling_import::{Copying, copying};
+            match copying() {
+                Copying::Running(bytes) => format!("{} {} MB", say("copying"), bytes / 1_000_000),
+                _ => say("copying"),
+            }
+        }
+        Bring::Failed => say("failed"),
+    };
+    let [primary, other] = match stage {
+        Bring::Ask => [say("yes"), say("no")],
+        Bring::Picking => [say("open"), say("no")],
+        Bring::Failed => [say("again"), say("no")],
+        Bring::Receiving | Bring::Copying => Default::default(),
+    };
+    [say("title"), body, primary, other]
 }
 
 #[derive(Default)]
 pub(super) struct FilesOffer {
     stage: Option<Stage>,
+    starling: StarlingOffer,
     /// Horizon Android's offer, shown when the folder's is not: true once its folder is picked.
     sunrise: Option<bool>,
     started: bool,
@@ -93,9 +223,10 @@ pub(super) fn texts(stage: Stage) -> [&'static str; 4] {
     }
 }
 
-fn card_texts(card: Card) -> [&'static str; 4] {
+fn card_texts(card: Card) -> [String; 4] {
     match card {
-        Card::Folder(stage) => texts(stage),
+        Card::Folder(stage) => texts(stage).map(str::to_owned),
+        Card::Starling(stage) => starling_texts(stage),
         Card::Sunrise(false) => [
             "Coming from Horizon Android?",
             "Horizon Android is part of Starling now: bring your worlds and resource packs over. \
@@ -103,14 +234,16 @@ fn card_texts(card: Card) -> [&'static str; 4] {
              Allow. They are copied: Horizon Android keeps its own.",
             "Bring them over",
             "Not now",
-        ],
+        ]
+        .map(str::to_owned),
         Card::Sunrise(true) => [
             "Coming from Horizon Android?",
             "Your worlds and resource packs are on their way: the note at the top says what each \
              one added. Tap Done when they are in.",
             "Done",
             "Pick the folder again",
-        ],
+        ]
+        .map(str::to_owned),
     }
 }
 
@@ -144,6 +277,10 @@ impl crate::game::ClientGame<'_> {
                 offer.stage = Some(Stage::Restart);
             }
         }
+        // Behind the folder's offer, and never while a world is open: it starts the app again.
+        if offer.stage.is_none() && self.client.title.0.is_some() {
+            offer.starling.poll(false);
+        }
     }
 
     /// A folder button while the game folder is still in the app's private files, which no file
@@ -167,10 +304,9 @@ impl crate::game::ClientGame<'_> {
         {
             return Some(Card::Folder(stage));
         }
-        offer
-            .sunrise
+        let card = offer.starling.stage.map(Card::Starling);
+        card.or(offer.sunrise.map(Card::Sunrise))
             .filter(|_| self.client.title.0.is_some())
-            .map(Card::Sunrise)
     }
 
     /// A card in the middle of the title screen, the rest dimmed.
@@ -184,13 +320,26 @@ impl crate::game::ClientGame<'_> {
         ui.fill(0.0, 0.0, w, h, color::with_alpha(color::bg(), 0.72));
         let card_w = (w - 48.0).min(470.0);
         let pad = 22.0;
-        let lines = wrapped(&ui, Face::Regular, 14.0, card_w - 2.0 * pad, body);
+        let lines = wrapped(&ui, Face::Regular, 14.0, card_w - 2.0 * pad, &body);
         let button_h = 40.0;
-        let card_h = pad + 26.0 + 12.0 + lines.len() as f32 * 21.0 + 22.0 + button_h + pad;
+        // No button while Starling's files are copied.
+        let below = if primary.is_empty() {
+            0.0
+        } else {
+            22.0 + button_h
+        };
+        let card_h = pad + 26.0 + 12.0 + lines.len() as f32 * 21.0 + below + pad;
         let (x, y) = ((w - card_w) / 2.0, ((h - card_h) / 2.0).max(8.0));
         ui.rounded(x, y, card_w, card_h, 14.0, color::bg());
         ui.border(x, y, card_w, card_h, 14.0, color::border());
-        ui.text(Face::Semibold, 18.0, x + pad, y + pad, color::text(), title);
+        ui.text(
+            Face::Semibold,
+            18.0,
+            x + pad,
+            y + pad,
+            color::text(),
+            &title,
+        );
         let mut ty = y + pad + 26.0 + 12.0;
         for line in &lines {
             ui.text(Face::Regular, 14.0, x + pad, ty, color::MUTED, line);
@@ -201,9 +350,12 @@ impl crate::game::ClientGame<'_> {
         let primary_rect = [x + card_w - pad - bw, by, bw, button_h];
         let other_rect = [x + pad, by, bw, button_h];
         for (rect, text, fill, ink) in [
-            (primary_rect, primary, color::ACCENT, color::ON_ACCENT),
-            (other_rect, other, color::raised(), color::text()),
+            (primary_rect, &primary, color::ACCENT, color::ON_ACCENT),
+            (other_rect, &other, color::raised(), color::text()),
         ] {
+            if text.is_empty() {
+                continue;
+            }
             ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, fill);
             ui.text_centered(
                 Face::Semibold,
@@ -258,6 +410,9 @@ impl crate::game::ClientGame<'_> {
                 offer.stage = None;
                 offer.asked = false;
             }
+            (Card::Starling(Bring::Receiving | Bring::Copying), _) => {}
+            (Card::Starling(_), 0) => offer.starling.bring(),
+            (Card::Starling(_), _) => offer.starling.turn_down(),
             (Card::Sunrise(false), 0) | (Card::Sunrise(true), 1) => {
                 if crate::android::import_sunrise_android() {
                     offer.sunrise = Some(true);

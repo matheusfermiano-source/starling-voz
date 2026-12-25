@@ -332,5 +332,16 @@
   "sunrise.radial.action.key_screenshot": "Screenshot",
   "sunrise.radial.page.camera": "Camera",
   "sunrise.radial.page.general": "General",
-  "sunrise.radial.page.new": "New Page"
+  "sunrise.radial.page.new": "New Page",
+  "starling.account.setup.intro_voz": "Tap Play offline and type your player name, or log in to Ely.by. For the servers you already play on, use the very same name. Starling Voz then downloads the original files from Mojang and prepares them on this phone (about 1.5 GB).",
+  "starling.bring.title": "Coming from Starling?",
+  "starling.bring.ask": "Starling Voz can copy your servers, settings, touch controls, worlds and packs from Starling. The settings here are replaced; Starling keeps its own. Close Starling first.",
+  "starling.bring.pick": "In the screen that opens, on Starling's folder, tap Use this folder and then Allow.",
+  "starling.bring.copying": "Copying from Starling. Keep the app open: it starts again by itself.",
+  "starling.bring.failed": "The copy did not finish, and your settings are as they were. Close Starling, check that the phone has free space and try again, picking Starling's own folder if the phone asks for one.",
+  "starling.bring.yes": "Copy",
+  "starling.bring.no": "Not now",
+  "starling.bring.open": "Choose the folder",
+  "starling.bring.again": "Try again",
+  "starling.bring.restart": "Bringing your things over from Starling…"
 }

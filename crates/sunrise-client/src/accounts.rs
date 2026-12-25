@@ -47,6 +47,11 @@ pub fn has_owner_in(dir: &std::path::Path) -> bool {
     starling_account::OFFLINE || starling_account::Accounts::load(dir).selected().is_some()
 }
 
+/// Whether this build can sign in with Microsoft: it needs an app registered there.
+pub fn microsoft() -> bool {
+    starling_account::client_id().is_some()
+}
+
 /// Where the official files go, in the official launcher's layout (`versions/`, `libraries/`,
 /// `assets/`): the private folder, never shared storage.
 pub fn files_root() -> PathBuf {

@@ -32,9 +32,10 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- Horizon Android, now part of Starling: the setup offers to bring its worlds and packs
          over when it is installed (SunriseImport), which Android 11 and up only tell an app that
-         names it here. -->
+         names it here. And Starling, whose players' things come over too (StarlingImport). -->
     <queries>
         <package android:name="dev.sunrise.android" />
+        <package android:name="io.github.juanluci.starling" />
     </queries>
     <application
         android:label="@LABEL@"

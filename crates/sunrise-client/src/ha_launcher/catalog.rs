@@ -259,8 +259,7 @@ impl Config {
             config.renderer = RendererMode::VulkanCompatibility;
         }
         // The build's app registration, never a saved one: none (empty) in Starling Voz.
-        config.microsoft_client_id =
-            crate::ha_launcher::account::client_id().unwrap_or_default();
+        config.microsoft_client_id = crate::ha_launcher::account::client_id().unwrap_or_default();
         if value.get("renderer").is_none() && value["gpu_batching"].as_bool() == Some(true) {
             config.renderer = RendererMode::Vulkan;
         }

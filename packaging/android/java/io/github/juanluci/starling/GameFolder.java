@@ -87,7 +87,7 @@ final class GameFolder {
     }
 
     /** Whether a file or folder may have this name: one part of a path, inside its folder. */
-    private static boolean validName(String name) {
+    static boolean validName(String name) {
         return !name.isEmpty() && !".".equals(name) && !"..".equals(name)
                 && name.indexOf('/') < 0 && name.indexOf('\\') < 0 && name.indexOf('\0') < 0
                 && name.getBytes(StandardCharsets.UTF_8).length <= 255;
