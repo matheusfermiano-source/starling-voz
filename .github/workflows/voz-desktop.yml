@@ -1,0 +1,32 @@
+name: starling voz for windows
+# Starling Voz's Windows programs (starling-voz.exe and sunrise-prepare.exe), on GitHub's runner; the Linux ones and the
+# package (packaging/desktop/package.py) are made on a developer's machine. No Minecraft file is used or kept.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  # No Visual C++ runtime to install on the player's computer.
+  RUSTFLAGS: -C target-feature=+crt-static
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: rust
+        shell: bash
+        run: echo "version=$(cat tools/ci/rust-version)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+      - run: cargo build --locked --profile fast -p starling-desktop -p sunrise-prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starling-voz-windows
+          path: |
+            target/fast/starling-voz.exe
+            target/fast/sunrise-prepare.exe
+          if-no-files-found: error
