@@ -548,6 +548,63 @@ mod tests {
         );
     }
 
+    /// Android asks for buffers of any size, some right after another: the worker reads between
+    /// some of them and not between others.
+    #[test]
+    fn a_stream_kept_ahead_has_no_gap_when_the_output_buffers_vary() {
+        let gaps = |ahead: u32| {
+            mod_platform::testing::initialize_platform();
+            let pool = StreamPool::default();
+            let (worker, receiver) = Worker::test_pair();
+            pool.state().worker = Some(worker);
+            let mixer = Mutex::new(Mixer {
+                stream_gain: [1.0; 11],
+                ..Mixer::default()
+            });
+            let spec = StreamSpec::new(SoundSource::Voice, 1, 48_000).with_ahead(ahead);
+            let tone = Source(|pcm: &mut [i16]| {
+                pcm.fill(16_384);
+                pcm.len()
+            });
+            let _stream = pool
+                .open(&mixer, "mod", &spec, None, Box::new(tone))
+                .unwrap();
+            let mut job = receiver.try_recv().unwrap();
+            let mut scratch = vec![0; SCRATCH_SAMPLES];
+            let mut play = |frames: usize| {
+                let mut out = vec![0.0; frames * 2];
+                mix_pieces(&mut mixer.lock().unwrap(), &mut out, 2, 48_000);
+                out.iter().filter(|s| **s == 0.0).count() / 2
+            };
+            play(960);
+            assert!(job.refill(&mut scratch));
+            let (mut silent, mut all) = (0, 0);
+            for buffers in [
+                &[960][..],
+                &[192, 1_732],
+                &[1_924],
+                &[480, 480],
+                &[1_924, 1_924],
+            ]
+            .into_iter()
+            .cycle()
+            .take(100)
+            {
+                for frames in buffers {
+                    silent += play(*frames);
+                    all += frames;
+                }
+                assert!(job.refill(&mut scratch));
+            }
+            silent * 100 / all
+        };
+        assert!(
+            gaps(0) > 0,
+            "these buffers leave gaps in a stream not kept ahead"
+        );
+        assert_eq!(gaps(80), 0);
+    }
+
     #[test]
     fn pull_refuses_an_oversized_count_without_publishing_samples() {
         let mut rig = Rig::new(|pcm| {

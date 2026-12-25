@@ -104,6 +104,10 @@ pub struct StreamSpec {
     /// The stream's own volume, clamped to `0.0..=1.0` (only NaN is refused), before the group's
     /// and the master's.
     pub volume: f32,
+    /// Starling: the milliseconds of PCM the mixer keeps read ahead, past the next buffer. 0 reads
+    /// for the buffer alone, which leaves gaps where the output's buffers vary in size, as Android's
+    /// do. What is read ahead is heard that much later.
+    pub ahead: u32,
 }
 
 impl StreamSpec {
@@ -117,6 +121,7 @@ impl StreamSpec {
             placement: StreamPlacement::Flat,
             range: 16.0,
             volume: 1.0,
+            ahead: 0,
         }
     }
     /// The same stream at `placement`.
@@ -130,6 +135,10 @@ impl StreamSpec {
     /// The same stream at `volume`.
     pub fn with_volume(self, volume: f32) -> Self {
         Self { volume, ..self }
+    }
+    /// Starling: the same stream with `ahead` milliseconds of it kept read.
+    pub fn with_ahead(self, ahead: u32) -> Self {
+        Self { ahead, ..self }
     }
 }
 

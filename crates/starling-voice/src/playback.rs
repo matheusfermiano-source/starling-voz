@@ -13,8 +13,16 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
-/// The frames that wait before a voice starts: 80 ms, what evens out a network's jitter.
-const START: usize = 2;
+/// The frames that wait before a voice starts. The first plays when the last of them arrives, so
+/// a frame may come this many less one times 40 ms late and not break the voice.
+const START: usize = 3;
+/// The most that wait before a voice that keeps breaking: one more each time it runs dry.
+const PATIENT: usize = 6;
+/// The phrases said without a break after which one frame less waits.
+const CALM: u8 = 8;
+/// What the mixer keeps read ahead, in milliseconds: a phone asks for buffers of any size, some
+/// right after another.
+const AHEAD: u32 = 80;
 /// The most that wait: past 400 ms the oldest go, so a voice never lags more and more behind.
 const MOST: usize = 10;
 /// Lost frames in a row that are made up from the voice before them; a longer gap is just skipped.
@@ -32,8 +40,15 @@ struct Voice {
     arriving: Receiver<Numbered>,
     waiting: VecDeque<Numbered>,
     decoder: OpusDecoder,
-    /// Playing, rather than waiting for [`START`] frames.
+    /// Playing, rather than waiting for `start` frames.
     playing: bool,
+    /// The frames that wait before it plays, from [`START`] to [`PATIENT`].
+    start: usize,
+    /// The phrases since it last ran dry.
+    calm: u8,
+    /// For the log: the frames played, the times it ran dry, and the frames skipped or made up.
+    /// A voice that was heard broken with none of the last two broke after this, in the output.
+    tally: [u32; 3],
     /// The number of the frame after the last one played.
     next: u16,
     /// The frame being read, and how much of it was.
@@ -49,6 +64,9 @@ fn voice() -> Result<(Sender<Numbered>, Voice), rusty_opus::Error> {
         waiting: VecDeque::with_capacity(MOST + 1),
         decoder: OpusDecoder::new(RATE as i32, 1)?,
         playing: false,
+        start: START,
+        calm: 0,
+        tally: [0; 3],
         next: 0,
         frame: Box::new([0.0; FRAME]),
         read: FRAME,
@@ -65,6 +83,9 @@ impl Voice {
                     self.waiting.push_back(frame);
                     if self.waiting.len() > MOST {
                         self.waiting.pop_front();
+                        // Skipped, not lost: made up, they would take the time this makes up for.
+                        self.next = self.waiting[0].0;
+                        self.tally[2] += 1;
                     }
                 }
                 Err(TryRecvError::Empty) => return true,
@@ -77,7 +98,7 @@ impl Voice {
     fn play_next(&mut self) {
         if !self.playing {
             let ended = self.waiting.iter().any(|(_, opus)| opus.is_empty());
-            if self.waiting.len() < START && !ended {
+            if self.waiting.len() < self.start && !ended {
                 self.frame.fill(0.0);
                 return;
             }
@@ -88,20 +109,30 @@ impl Voice {
             // The voice ran dry: it fades out and waits again.
             None => {
                 self.playing = false;
+                self.start = (self.start + 1).min(PATIENT);
+                self.calm = 0;
+                self.tally[1] += 1;
                 self.decode(&[]);
             }
             Some((_, opus)) if opus.is_empty() => {
                 self.waiting.pop_front();
                 self.playing = false;
+                self.calm += 1;
+                if self.calm == CALM {
+                    self.calm = 0;
+                    self.start = (self.start - 1).max(START);
+                }
                 self.frame.fill(0.0);
             }
             Some((seq, _)) => {
                 let lost = seq.wrapping_sub(self.next);
                 if (1..=CONCEALED).contains(&lost) {
                     self.next = self.next.wrapping_add(1);
+                    self.tally[2] += 1;
                     self.decode(&[]);
                 } else if let Some((seq, opus)) = self.waiting.pop_front() {
                     self.next = seq.wrapping_add(1);
+                    self.tally[0] += 1;
                     self.decode(&opus);
                 }
             }
@@ -129,6 +160,13 @@ impl AudioStream for Voice {
             self.read += 1;
         }
         pcm.len()
+    }
+}
+
+impl Drop for Voice {
+    fn drop(&mut self) {
+        let [played, dry, lost] = self.tally;
+        log::info!("voice chat: a voice of {played} frames ran dry {dry} times, {lost} lost");
     }
 }
 
@@ -182,7 +220,8 @@ impl Speakers {
                 };
                 let spec = StreamSpec::new(SoundSource::Voice, 1, RATE)
                     .with_placement(StreamPlacement::At(at))
-                    .with_range(range);
+                    .with_range(range)
+                    .with_ahead(AHEAD);
                 let Some(stream) = open(&spec, Box::new(voice)) else {
                     return;
                 };
@@ -266,12 +305,13 @@ mod tests {
     }
 
     #[test]
-    fn a_voice_starts_after_two_frames_and_sounds() {
+    fn a_voice_starts_after_three_frames_and_sounds() {
         let (tx, mut voice) = voice().unwrap();
         let frames = tone(6);
         tx.send((0, frames[0].clone())).unwrap();
-        assert_eq!(rms(&read(&mut voice)), 0.0, "one frame waits");
-        for (i, f) in frames.iter().enumerate().skip(1) {
+        tx.send((1, frames[1].clone())).unwrap();
+        assert_eq!(rms(&read(&mut voice)), 0.0, "two frames wait");
+        for (i, f) in frames.iter().enumerate().skip(2) {
             tx.send((i as u16, f.clone())).unwrap();
         }
         read(&mut voice);
@@ -315,6 +355,81 @@ mod tests {
             }
         }
         assert!((8..=11).contains(&sounded), "{sounded}");
+    }
+
+    /// A minute of speech over a phone's network, played as the mixer reads it: how many times the
+    /// voice breaks, and how many milliseconds of it are silent or made up. `jitter` is the usual
+    /// delay past the shortest one, and one frame of a hundred comes `spike` later; a TCP
+    /// connection keeps the order, so the frames behind a late one come with it. Both phones draw
+    /// `fps` frames a second, and send and take the voice once in each. They speak two seconds and
+    /// are quiet for one, as in a conversation.
+    fn broken(jitter: f32, spike: f32, fps: f32) -> (usize, usize) {
+        let mut frames = tone(1_500);
+        for (i, frame) in frames.iter_mut().enumerate() {
+            if i % 75 >= 50 {
+                frame.clear();
+            }
+        }
+        let mut seed = 7_u32;
+        let mut random = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1 << 24) as f32
+        };
+        let drawn = |ms: f32| (ms * fps / 1_000.0).ceil() * 1_000.0 / fps;
+        let mut last = 0.0_f32;
+        let arrivals: Vec<f32> = (0..frames.len())
+            .map(|i| {
+                let late = -random().max(1e-6).ln() * jitter;
+                let late = if random() < 0.01 { late + spike } else { late };
+                last = last.max(drawn(i as f32 * 40.0) + late);
+                drawn(last)
+            })
+            .collect();
+        let (tx, mut voice) = voice().unwrap();
+        let (mut sent, mut seq, mut heard, mut breaks) = (0, 0_u16, 0, 0);
+        let mut was_quiet = true;
+        for step in 0..60_000 / 20 {
+            let now = step as f32 * 20.0;
+            while sent < frames.len() && arrivals[sent] <= now {
+                // One empty frame ends a phrase, and nothing follows it until the next.
+                if !frames[sent].is_empty() {
+                    tx.send((seq, frames[sent].clone())).unwrap();
+                    seq = seq.wrapping_add(1);
+                } else if sent % 75 == 50 {
+                    tx.send((seq, Vec::new())).unwrap();
+                    seq = seq.wrapping_add(1);
+                }
+                sent += 1;
+            }
+            let mut pcm = [0; FRAME / 2];
+            assert_eq!(voice.read(&mut pcm), pcm.len());
+            let silent = rms(&pcm) < 2_000.0;
+            heard += usize::from(!silent) * 20;
+            breaks += usize::from(silent && !was_quiet);
+            was_quiet = silent;
+        }
+        // Every phrase ends once.
+        (
+            breaks.saturating_sub(20),
+            40_000_usize.saturating_sub(heard),
+        )
+    }
+
+    #[test]
+    fn a_phones_network_does_not_break_a_voice() {
+        let (mut worst, mut silent) = (0, 0);
+        for (name, jitter, spike, fps) in [
+            ("a good network", 3.0, 0.0, 60.0),
+            ("Wi-Fi", 8.0, 80.0, 30.0),
+            ("mobile data", 15.0, 150.0, 30.0),
+            ("a slow phone", 10.0, 100.0, 20.0),
+        ] {
+            let (breaks, quiet) = broken(jitter, spike, fps);
+            println!("{name}: {breaks} breaks, {quiet} ms");
+            worst = worst.max(breaks);
+            silent = silent.max(quiet);
+        }
+        assert!(worst <= 6 && silent <= 1_200, "{worst} breaks, {silent} ms");
     }
 
     #[test]

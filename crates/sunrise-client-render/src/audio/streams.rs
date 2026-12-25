@@ -145,6 +145,8 @@ pub(super) struct Control {
     /// The stream's `SoundSource` index.
     category: usize,
     range: f32,
+    /// The milliseconds kept queued past the next output buffer ([`StreamSpec::ahead`]).
+    ahead: u32,
     owner: &'static str,
     /// Charges this ring's bytes to its owner until the voice and job have both retired.
     pcm_bytes: usize,
@@ -467,6 +469,7 @@ impl StreamPool {
             rate: spec.rate,
             category: spec.category.index(),
             range: spec.range,
+            ahead: spec.ahead,
             owner,
             pcm_bytes: ring.bytes,
             volume: AtomicU32::new(spec.volume.clamp(0.0, 1.0).to_bits()),
@@ -587,7 +590,8 @@ impl StreamPool {
 }
 
 /// After consuming a whole output buffer, ask for enough ring frames for the next one,
-/// including interpolation's lookahead. One wake suffices for the pool's shared worker.
+/// including interpolation's lookahead, and for what the stream keeps ahead. One wake suffices
+/// for the pool's shared worker.
 pub(super) fn request_pull(streams: &[StreamVoice], output_frames: usize, rate: u32) {
     if output_frames == 0 {
         return;
@@ -606,7 +610,7 @@ pub(super) fn request_pull(streams: &[StreamVoice], output_frames: usize, rate: 
             let frames = (output_frames as u64)
                 .saturating_mul(u64::from(ring_rate))
                 .div_ceil(u64::from(rate))
-                .saturating_add(1);
+                .saturating_add(1 + u64::from(control.ahead) * u64::from(ring_rate) / 1_000);
             let capacity = voice.ring.samples.len() / voice.ring.channels;
             control
                 .pull
