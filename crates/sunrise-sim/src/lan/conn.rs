@@ -5922,7 +5922,7 @@ mod outgoing_budget_tests {
 }
 
 #[cfg(test)]
-mod hold_and_budget_tests {
+pub(super) mod hold_and_budget_tests {
     use super::*;
     use std::panic::{AssertUnwindSafe, catch_unwind};
     use sunrise_protocol::connection::{Connection, Framing, Pipe};
@@ -5986,7 +5986,10 @@ mod hold_and_budget_tests {
         (sender, closed_rx)
     }
 
-    fn pooled_unadopted(framing: Framing, capped: bool) -> (PlayerSender, Arc<io_pool::Outbox>) {
+    pub(in crate::lan) fn pooled_unadopted(
+        framing: Framing,
+        capped: bool,
+    ) -> (PlayerSender, Arc<io_pool::Outbox>) {
         let pending = Arc::default();
         let outbox = io_pool::Outbox::new(Arc::clone(&pending), capped).unwrap();
         let sender = PlayerSender {
