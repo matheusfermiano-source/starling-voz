@@ -142,7 +142,7 @@ impl ClientGame<'_> {
     }
 
     /// Once a frame: the hello, the player's own voice and what the HUD shows.
-    pub(in crate::game) fn update_voice(&mut self) {
+    pub(in crate::game) fn update_voice(&mut self, lp: &crate::game::ClientTurn) {
         // One microphone and one pair of ears: the first player's in splitscreen.
         if sunrise_hooks::seat() != 0 {
             return;
@@ -155,7 +155,7 @@ impl ClientGame<'_> {
             || (self.client.screen == super::Screen::Playing && self.held_mapping(Action::Voice));
         let now = Instant::now();
         let on = panel::on();
-        let playing = self.common.player.is_some();
+        let playing = lp.common.pl.player.is_some();
         let open_microphone = self.client.audio.0.microphone_opener();
         let Some(remote) = self.client.remote.as_mut() else {
             panel::show(Vec::new());
@@ -208,10 +208,13 @@ impl ClientGame<'_> {
         }
         let talking = voice.speakers.talking(now);
         for data in sent {
-            self.send(S::CustomPayload(CustomPayload {
-                channel: starling_voice::CHANNEL.to_owned(),
-                data,
-            }));
+            self.send(
+                lp,
+                S::CustomPayload(CustomPayload {
+                    channel: starling_voice::CHANNEL.to_owned(),
+                    data,
+                }),
+            );
         }
         lines.extend(
             talking

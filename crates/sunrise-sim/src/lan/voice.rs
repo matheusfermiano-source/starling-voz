@@ -3,6 +3,8 @@
 //! everyone is at each tick's end.
 use super::conn::PlayerSender;
 use super::hub::Hub;
+use super::player_body::GuestRead;
+use super::player_progress::PlayerProgress;
 use starling_voice::relay::{Outlet, Place, Relay};
 use sunrise_protocol::packets::{configuration::CustomPayload, play};
 
@@ -15,7 +17,6 @@ pub(super) fn voices() -> Voices {
 
 /// Where a player speaks from and hears: their eyes, above their feet.
 const EYES: f64 = 1.62;
-const SPECTATOR: i32 = 3;
 
 impl Outlet for PlayerSender {
     fn voice(&self, body: &[u8]) -> bool {
@@ -28,17 +29,23 @@ impl Outlet for PlayerSender {
 }
 
 impl Hub {
-    /// Tells voice chat where the players are now.
-    pub(super) fn place_voices(&self) {
-        let players = self.guests.iter();
-        let placed = players.filter(|g| g.participates_online() && g.placed);
-        self.lan.shared.voices.places(placed.map(|g| Place {
-            conn: g.conn,
-            entity: g.entity_id,
-            level: &g.dimension,
-            at: [g.position[0], g.position[1] + EYES, g.position[2]],
-            spectator: g.game_mode == SPECTATOR,
-            alive: !g.dead,
+    /// Tells voice chat where the players are now. Called beside [`Hub::end_tick`], which does not
+    /// see the players' bodies.
+    pub fn place_voices(&self, players: &impl PlayerProgress) {
+        let online = self.guests.iter();
+        let placed = online
+            .filter(|g| g.participates_online() && g.placed)
+            .filter_map(|g| Some((GuestRead::of(g, players)?, g)));
+        self.lan.shared.voices.places(placed.map(|(read, g)| {
+            let [x, y, z] = read.position();
+            Place {
+                conn: g.conn,
+                entity: g.entity_id,
+                level: &g.dimension,
+                at: [x, y + EYES, z],
+                spectator: read.spectator(),
+                alive: !read.body.death.dead,
+            }
         }));
     }
 }
