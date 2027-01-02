@@ -15,12 +15,23 @@ const EFFORT: i32 = 5;
 const HELD_TAIL: u8 = 3;
 /// The frames an open microphone sends after the last loud one: a pause within a sentence.
 const OPEN_TAIL: u8 = 10;
-/// The quietest level (RMS of 16-bit samples) an open microphone takes for speech.
-const SPEECH: f32 = 200.0;
+/// The quietest level (RMS of 16-bit samples) taken for speech: phones hand it out without any gain,
+/// at 100 to 200 where a headset gives thousands.
+const SPEECH: f32 = 40.0;
 /// Speech is this many times louder than the room.
 const OVER_ROOM: f32 = 3.0;
 /// The loudest room it allows for, past which a voice could no longer be told from it.
 const LOUDEST_ROOM: f32 = 600.0;
+/// How loud speech is sent (RMS): a quieter voice is raised to it, a louder one is left alone.
+const LEVEL: f32 = 3_000.0;
+/// The most a voice is raised: past it the room would be heard more than the voice.
+const MOST_GAIN: f32 = 40.0;
+/// The loudest sample a raised voice may reach.
+const CEILING: f32 = 30_000.0;
+/// What is left of the voice's measure after each frame of quieter speech: it halves in 1.4 s.
+const FORGET: f32 = 0.98;
+/// The samples over which the gain changes, 5 ms: a step would click.
+const RAMP: usize = 240;
 /// How long the microphone stays open once nothing is wanted: opening one takes a while, and the
 /// next word would lose its start.
 const KEPT_OPEN: Duration = Duration::from_secs(10);
@@ -58,9 +69,58 @@ pub enum MicState {
     Refused(MicRefusal),
 }
 
+/// Brings a quiet microphone's voice up to [`LEVEL`].
+struct Level {
+    /// How loud the voice has been of late; 0 before any.
+    heard: f32,
+    gain: f32,
+    /// The last sample in and out of the filter that takes a microphone's constant shift away,
+    /// which the gain would raise too.
+    filter: Option<(f32, f32)>,
+}
+
+impl Default for Level {
+    fn default() -> Self {
+        Self {
+            heard: 0.0,
+            gain: 1.0,
+            filter: None,
+        }
+    }
+}
+
+impl Level {
+    /// The frame as it is sent. Only `speech` changes the measure: a pause does not raise the room.
+    fn apply(&mut self, pcm: &[i16; FRAME], speech: bool) -> [i16; FRAME] {
+        let (mut last, mut out) = self.filter.unwrap_or((f32::from(pcm[0]), 0.0));
+        let voice = pcm.map(|s| {
+            let s = f32::from(s);
+            out = s - last + 0.995 * out;
+            last = s;
+            out
+        });
+        self.filter = Some((last, out));
+        if speech {
+            let power = voice.iter().map(|s| s * s).sum::<f32>() / FRAME as f32;
+            self.heard = power.sqrt().max(self.heard * FORGET);
+        }
+        let peak = voice.iter().fold(1.0_f32, |peak, s| peak.max(s.abs()));
+        let limit = (CEILING / peak).max(1.0);
+        let wanted = (LEVEL / self.heard.max(1.0)).clamp(1.0, MOST_GAIN);
+        let wanted = if self.heard > 0.0 { wanted } else { 1.0 };
+        let (from, to) = (self.gain.min(limit), wanted.min(limit));
+        self.gain = to;
+        std::array::from_fn(|i| {
+            let gain = from + (to - from) * (i.min(RAMP) as f32 / RAMP as f32);
+            (voice[i] * gain) as i16
+        })
+    }
+}
+
 /// Decides which frames are said, and encodes them.
 struct Talker {
     encoder: OpusEncoder,
+    level: Level,
     /// Speech started and its end was not sent yet.
     talking: bool,
     /// The quiet frames still to send.
@@ -86,6 +146,7 @@ impl Talker {
         encoder.signal_type = Some(SignalType::Voice);
         Ok(Self {
             encoder,
+            level: Level::default(),
             talking: false,
             tail: 0,
             before: None,
@@ -104,6 +165,7 @@ impl Talker {
     /// One frame of the microphone. `send` gets what is said, and no bytes when speech ends.
     fn frame(&mut self, pcm: &[i16; FRAME], want: Want, send: &mut impl FnMut(Vec<u8>)) {
         let loud = self.speech(pcm);
+        let pcm = &self.level.apply(pcm, loud);
         let before = self.before.take();
         let said = match want {
             Want::Held => {
@@ -383,6 +445,84 @@ mod tests {
         }
         assert_eq!(said(&mut t, &noise, Want::Open), "", "a fan is no speech");
         assert_eq!(said(&mut t, &loud(), Want::Open), "vv");
+    }
+
+    /// A voice: a tone that comes and goes as syllables do, `peak` at its loudest.
+    fn voice(peak: f32, frame: usize) -> [i16; FRAME] {
+        std::array::from_fn(|i| {
+            let t = (frame * FRAME + i) as f32 / RATE as f32;
+            let syllable = (t * 2.5 * std::f32::consts::TAU).sin().max(0.0);
+            ((t * 300.0 * std::f32::consts::TAU).sin() * peak * syllable) as i16
+        })
+    }
+
+    /// What a microphone hears after two seconds of `voice`, levelled.
+    fn levelled(level: &mut Level, frames: std::ops::Range<usize>, peak: f32) -> f32 {
+        frames
+            .map(|n| {
+                let pcm = voice(peak, n);
+                let speech = loudness(&pcm) > 20.0;
+                loudness(&level.apply(&pcm, speech))
+            })
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn a_quiet_microphone_is_heard_as_loud_as_a_good_one() {
+        // An Edge 30 Ultra hands out speech no louder than an RMS of 165.
+        let quiet = levelled(&mut Level::default(), 0..50, 230.0);
+        let good = levelled(&mut Level::default(), 0..50, 8_000.0);
+        assert!((2_000.0..6_000.0).contains(&quiet), "{quiet}");
+        assert!((3_500.0..6_500.0).contains(&good), "left as it is: {good}");
+    }
+
+    #[test]
+    fn a_shout_after_a_whisper_is_not_cut_flat() {
+        let mut level = Level::default();
+        levelled(&mut level, 0..50, 230.0);
+        for n in 50..60 {
+            let pcm = voice(20_000.0, n);
+            let out = level.apply(&pcm, true);
+            let flat = out.iter().filter(|s| s.unsigned_abs() >= 32_000).count();
+            assert_eq!(flat, 0, "frame {n}");
+        }
+    }
+
+    #[test]
+    fn a_silent_room_stays_quiet() {
+        let noise: [i16; FRAME] = std::array::from_fn(|i| if i % 2 == 0 { 8 } else { -8 });
+        let mut level = Level::default();
+        levelled(&mut level, 0..50, 230.0);
+        for _ in 0..50 {
+            assert!(loudness(&level.apply(&noise, false)) < 400.0);
+        }
+    }
+
+    #[test]
+    fn a_shifted_microphone_is_not_amplified_into_a_click() {
+        let mut level = Level::default();
+        for n in 0..50 {
+            let pcm = voice(230.0, n).map(|s| s + 1_500);
+            let out = level.apply(&pcm, true);
+            let mean = out.iter().map(|s| f32::from(*s)).sum::<f32>() / FRAME as f32;
+            assert!(n < 5 || mean.abs() < 500.0, "frame {n}: {mean}");
+        }
+    }
+
+    #[test]
+    fn an_open_microphone_hears_a_quiet_phone() {
+        let mut t = Talker::new().unwrap();
+        for _ in 0..25 {
+            said(
+                &mut t,
+                &std::array::from_fn(|i| if i % 2 == 0 { 7 } else { -7 }),
+                Want::Open,
+            );
+        }
+        let sent: String = (0..50)
+            .map(|n| said(&mut t, &voice(230.0, n), Want::Open))
+            .collect();
+        assert!(sent.matches('v').count() > 30, "{sent}");
     }
 
     struct Tone {
